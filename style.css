@@ -445,6 +445,7 @@ html, body {
 
 #screen-journey-map,
 #screen-instructions,
+#screen-scenes,
 #screen-audio {
   z-index: 35;
 }
@@ -934,11 +935,21 @@ html, body {
   background: rgba(12, 15, 22, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 16px;
-  padding: 32px 38px;
-  max-width: 620px;
+  padding: 24px 28px;
+  max-width: 720px;
   width: 100%;
   text-align: center;
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+}
+
+#cutsceneCanvas {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #080c14;
+  margin-top: 8px;
+  display: block;
 }
 
 .cs-visual {

@@ -195,9 +195,16 @@ TLJ.Waves = (function () {
         let y = 360;
 
         if (entry.type === "red" && map) {
-          // Place boss guarding the path closer to the EXIT
-          const farCells = [...pool].sort((a, b) => b.dist - a.dist);
-          const pick = farCells[Math.min(2, farCells.length - 1)] || map.exitCell;
+          // Place boss in a visible cell near EXIT (avoiding bottom HUD overlay corners)
+          const sortedNearExit = [...pool].sort((a, b) => {
+            const da = Math.hypot(a.c - map.exitCell.c, a.r - map.exitCell.r);
+            const db = Math.hypot(b.c - map.exitCell.c, b.r - map.exitCell.r);
+            return da - db;
+          });
+          const pick =
+            sortedNearExit.find((cell) => cell.r < TLJ.Maps.ROWS - 2 && cell.r > 1) ||
+            sortedNearExit[0] ||
+            map.exitCell;
           const pt = TLJ.Maps.cellCenter(pick.c, pick.r);
           x = pt.x;
           y = pt.y;

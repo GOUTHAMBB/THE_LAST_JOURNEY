@@ -129,6 +129,7 @@ TLJ.Enemies = (function () {
       phase: 1,
       name: cfg.name,
       x, y,
+      homeX: x, homeY: y,
       radius: Math.min(32, cfg.radius),
       speed: cfg.speed,
       hp: cfg.hp,
@@ -208,6 +209,10 @@ TLJ.Enemies = (function () {
       const hasLOS = !map || TLJ.Maps.hasLineOfSight(e.x, e.y, player.x, player.y, map);
 
       // Hidden detection zone check (does NOT trigger through solid walls!)
+      // Bosses automatically alert when they are the final threat remaining so they never hide in a corner.
+      if (e.isBoss && enemies.length === 1) {
+        e.state = "alert";
+      }
       if (e.state === "idle") {
         if (dist <= e.detectionRadius && hasLOS) {
           e.state = "alert";
@@ -215,8 +220,10 @@ TLJ.Enemies = (function () {
         } else {
           // Subtle idle breathing/patrol drift around spawn point
           e.patrolPhase += dt * 1.1;
-          const targetX = e.homeX + Math.cos(e.patrolPhase) * 14;
-          const targetY = e.homeY + Math.sin(e.patrolPhase * 0.8) * 10;
+          const hx = Number.isFinite(e.homeX) ? e.homeX : e.x;
+          const hy = Number.isFinite(e.homeY) ? e.homeY : e.y;
+          const targetX = hx + Math.cos(e.patrolPhase) * 14;
+          const targetY = hy + Math.sin(e.patrolPhase * 0.8) * 10;
           e.x += (targetX - e.x) * dt * 1.2;
           e.y += (targetY - e.y) * dt * 1.2;
           if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(e, e.radius, map);

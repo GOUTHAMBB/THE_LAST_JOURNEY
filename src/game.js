@@ -1,6 +1,10 @@
 window.TLJ = window.TLJ || {};
 
 TLJ.Game = (function () {
+  // Dev/QA flag: allows pressing 'P' during gameplay to skip the current stage.
+  // Set to false to disable level skipping.
+  const ENABLE_DEV_STAGE_SKIP = true;
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
@@ -140,6 +144,48 @@ TLJ.Game = (function () {
     state = "PLAYING";
     TLJ.UI.setScreen(state, canvas);
     TLJ.UI.updateHUD(player, stageManager, enemies, companions);
+
+    // Play 2D speech-bubble introduction cutscenes for companions or major bosses
+    if (stage === 7 && companions.ramon.joined && companions.ramon.alive && !companions.ramon.introShown) {
+      companions.ramon.introShown = true;
+      TLJ.Audio.setMusic("companion");
+      playStoryCutscene({
+        kicker: "ACT 3 — A SURVIVOR",
+        rightChar: "ramon",
+        lines: TLJ.Story.RAMON_JOIN_LINES,
+        after: () => {
+          TLJ.Audio.setMusic("exploration");
+          state = "PLAYING";
+          lastTime = performance.now();
+          TLJ.UI.setScreen(state, canvas);
+        },
+      });
+    } else if (stage === 18 && companions.elena.joined && companions.elena.alive && !companions.elena.introShown) {
+      companions.elena.introShown = true;
+      TLJ.Audio.setMusic("companion");
+      playStoryCutscene({
+        kicker: "ACT 3 — THE PARAMEDIC",
+        rightChar: "elena",
+        lines: TLJ.Story.ELENA_JOIN_LINES,
+        after: () => {
+          TLJ.Audio.setMusic("combat");
+          state = "PLAYING";
+          lastTime = performance.now();
+          TLJ.UI.setScreen(state, canvas);
+        },
+      });
+    } else if (TLJ.Story.BOSS_INTROS && TLJ.Story.BOSS_INTROS[stage]) {
+      playStoryCutscene({
+        kicker: `STAGE ${stage} — BOSS ENCOUNTER`,
+        rightChar: "ramon",
+        lines: TLJ.Story.BOSS_INTROS[stage],
+        after: () => {
+          state = "PLAYING";
+          lastTime = performance.now();
+          TLJ.UI.setScreen(state, canvas);
+        },
+      });
+    }
   }
 
   function startNewJourney(skipIntro = false) {
@@ -160,7 +206,8 @@ TLJ.Game = (function () {
       persistProgress(1);
     };
 
-    if (!skipIntro && !introSeen) {
+    // Play the intro video by default when starting a new Stage 1 journey (with Skip button)
+    if (!skipIntro) {
       state = "INTRO";
       TLJ.Audio.setMusic("station");
       TLJ.UI.setScreen(state, canvas);
@@ -288,6 +335,7 @@ TLJ.Game = (function () {
     playStoryCutscene({
       kicker: "ACT 8 — REUNION",
       rightChar: "son",
+      fx: "reunion",
       lines: TLJ.Story.REUNION_LINES,
       after: () => {
         state = "VICTORY";
@@ -394,11 +442,13 @@ TLJ.Game = (function () {
       playStoryCutscene({
         kicker: "ACT 7 — THE PROMISE",
         rightChar: "son",
+        fx: "revival",
         lines: TLJ.Story.REVIVAL_LINES,
         after: () => {
           // Scripted revival at exact 30% maxHp (NOT invincible afterward!)
           player.hp = Math.max(1, Math.round(player.maxHp * 0.3));
           player.invulnTimer = 0.6;
+          player.revivedGlow = true; // Persistent spark glow until victory!
           TLJ.Audio.setMusic("final_boss");
           state = "PLAYING";
           lastTime = performance.now();
@@ -414,9 +464,11 @@ TLJ.Game = (function () {
 
     window.addEventListener("keydown", (e) => {
       keys[e.code] = true;
-      if (e.code === "Escape" || e.code === "KeyP") {
+      if (e.code === "Escape" || (!ENABLE_DEV_STAGE_SKIP && e.code === "KeyP")) {
         if (journeyMapOpen) closeJourneyMapModal();
         else if (state === "PLAYING" || state === "PAUSED") togglePause();
+      } else if (ENABLE_DEV_STAGE_SKIP && e.code === "KeyP" && state === "PLAYING" && !journeyMapOpen) {
+        completeCurrentStage();
       } else if (e.code === "KeyM") {
         if (state === "PLAYING" || state === "PAUSED" || state === "MENU") openJourneyMapModal();
       } else if (state === "PLAYING" && !journeyMapOpen) {
@@ -538,11 +590,15 @@ TLJ.Game = (function () {
 
     weaponSystem.update(dt, WORLD_W, WORLD_H, enemies, currentMap);
 
+    const bossObjBefore = enemies.find((e) => e.isBoss && !e.dead) || null;
+    const bossWasAlive = !!bossObjBefore;
+    const bossMaxHpBefore = bossObjBefore ? bossObjBefore.maxHp : 0;
     const hpBeforeUpdate = player.hp;
+    let fallenCompanionMsg = null;
     const kills = TLJ.Enemies.updateEnemies(
       dt, enemies, player, weaponSystem, WORLD_W, WORLD_H, currentMap, flowField,
       companions, enemyProjectiles,
-      (msg) => TLJ.UI.showToast(msg, 3000)
+      (msg) => { fallenCompanionMsg = msg; TLJ.UI.showToast(msg, 3000); }
     );
     if (player.hp < hpBeforeUpdate) {
       triggerShake(player.lastDamageHeavy ? 8 : 4, player.lastDamageHeavy ? 0.26 : 0.14);
@@ -550,6 +606,48 @@ TLJ.Game = (function () {
     if (kills > 0) {
       stageManager.killsInStage += kills;
       stageManager.totalKills += kills;
+    }
+
+    // Play sacrifice video immediately as soon as Ramon or Elena dies!
+    if (fallenCompanionMsg) {
+      const isRamon = fallenCompanionMsg.indexOf("RAMON") >= 0;
+      const compKey = isRamon ? "ramon" : "elena";
+      if (!companions[compKey].sacrificed) {
+        companions[compKey].sacrificed = true;
+        playStoryCutscene({
+          kicker: isRamon ? "ACT 6 — RAMON'S SACRIFICE" : "ACT 6 — ELENA'S SACRIFICE",
+          rightChar: compKey,
+          lines: isRamon ? TLJ.Story.SACRIFICE_RAMON_LINES : TLJ.Story.SACRIFICE_ELENA_LINES,
+          after: () => {
+            state = "PLAYING";
+            lastTime = performance.now();
+            TLJ.UI.setScreen(state, canvas);
+          },
+        });
+        return;
+      }
+    }
+
+    // Play villain's dying human-awakening line & refund equivalent bullets when ANY boss falls!
+    if (bossWasAlive && !stageManager.isBossAlive(enemies)) {
+      const ammoRefund = Math.max(8, Math.round(bossMaxHpBefore));
+      player.addAmmo(ammoRefund);
+      TLJ.Audio.pickup("ammo");
+      TLJ.UI.showToast(`+${ammoRefund} BULLETS RECOVERED FROM BOSS!`, 2800);
+
+      if (TLJ.Story.BOSS_DEATH_HUMAN && TLJ.Story.BOSS_DEATH_HUMAN[stage]) {
+        playStoryCutscene({
+          kicker: `STAGE ${stage} — A MOMENT OF HUMANITY (+${ammoRefund} AMMO)`,
+          rightChar: "ramon",
+          lines: TLJ.Story.BOSS_DEATH_HUMAN[stage],
+          after: () => {
+            state = "PLAYING";
+            lastTime = performance.now();
+            TLJ.UI.setScreen(state, canvas);
+          },
+        });
+        return;
+      }
     }
 
     checkFinalBossStoryEvents();

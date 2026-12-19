@@ -4,6 +4,7 @@ TLJ.UI = (function () {
   const els = {};
   let victoryAnimId = null;
   let introAnimId = null;
+  let cutsceneAnimId = null;
   let toastTimeout = null;
 
   // Interactive City Map zoom/pan state
@@ -40,10 +41,10 @@ TLJ.UI = (function () {
       "ability-shield", "shield-count", "shield-status", "shield-cd-fill",
       "ability-crusher", "crusher-count", "crusher-status", "crusher-cd-fill",
       "screen-menu", "screen-intro", "screen-cutscene", "screen-journey-map",
-      "screen-instructions", "screen-audio", "screen-pause",
+      "screen-instructions", "screen-scenes", "screen-audio", "screen-pause",
       "screen-stage-complete", "screen-gameover", "screen-victory",
       "introCanvas", "intro-speaker", "intro-caption", "intro-sub", "intro-dots", "btn-skip-intro",
-      "cs-kicker", "cs-left-dot", "cs-right-dot", "cs-speaker", "cs-line", "btn-cs-next", "btn-cs-skip",
+      "cs-kicker", "cutsceneCanvas", "btn-cs-next", "btn-cs-skip",
       "journeyMapCanvas", "map-tooltip", "journey-map-summary",
       "btn-map-zoom-in", "btn-map-zoom-out", "btn-map-reset", "btn-close-journey-map",
       "sc-title", "sc-next-dest", "sc-story-note", "sc-clue-title", "sc-clue-text",
@@ -79,6 +80,37 @@ TLJ.UI = (function () {
 
     els["btn-instructions"].addEventListener("click", () => showModal("screen-instructions"));
     els["btn-close-instructions"].addEventListener("click", () => hideModal("screen-instructions"));
+    const scenesBtn = document.getElementById("btn-story-scenes");
+    const closeScenesBtn = document.getElementById("btn-close-scenes");
+    if (scenesBtn) scenesBtn.addEventListener("click", () => showModal("screen-scenes"));
+    if (closeScenesBtn) closeScenesBtn.addEventListener("click", () => hideModal("screen-scenes"));
+    document.querySelectorAll(".scene-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        TLJ.Audio.init();
+        const key = btn.getAttribute("data-scene");
+        hideModal("screen-scenes");
+        if (key === "intro") {
+          callbacks.onWatchIntro();
+        } else {
+          const map = {
+            ramon_join: { kicker: "ACT 3 — A SURVIVOR", rightChar: "ramon", lines: TLJ.Story.RAMON_JOIN_LINES },
+            elena_join: { kicker: "ACT 3 — THE PARAMEDIC", rightChar: "elena", lines: TLJ.Story.ELENA_JOIN_LINES },
+            wife: { kicker: "ACT 4 — THE TRUTH", rightChar: "ramon", lines: TLJ.Story.WIFE_REVELATION_LINES },
+            ramon_sac: { kicker: "ACT 6 — RAMON'S SACRIFICE", rightChar: "ramon", lines: TLJ.Story.SACRIFICE_RAMON_LINES },
+            elena_sac: { kicker: "ACT 6 — ELENA'S SACRIFICE", rightChar: "elena", lines: TLJ.Story.SACRIFICE_ELENA_LINES },
+            revival: { kicker: "ACT 7 — THE PROMISE", rightChar: "son", fx: "revival", lines: TLJ.Story.REVIVAL_LINES },
+            reunion: { kicker: "ACT 8 — REUNION", rightChar: "son", fx: "reunion", lines: TLJ.Story.REUNION_LINES },
+          };
+          const cfg = map[key];
+          if (cfg) {
+            playCutscene({
+              ...cfg,
+              onComplete: () => showModal("screen-scenes"),
+            });
+          }
+        }
+      });
+    });
     els["btn-audio-menu"].addEventListener("click", () => {
       TLJ.Audio.init();
       syncAudioUI();
@@ -177,6 +209,7 @@ TLJ.UI = (function () {
   function setScreen(state, canvasEl) {
     stopVictoryAnimation();
     stopIntroAnimation();
+    stopCutsceneAnimation();
 
     ["screen-menu", "screen-intro", "screen-cutscene", "screen-pause", "screen-stage-complete", "screen-gameover", "screen-victory"]
       .forEach((s) => els[s].classList.add("hidden"));
@@ -623,39 +656,321 @@ TLJ.UI = (function () {
       `Current: Stage ${pad2(curStage)} / 50 (${TLJ.Story.getStageName(curStage)})  •  ${mapState.completedStages.length} completed  •  Hover any marker for clues`;
   }
 
+  // ================= HAND-DRAWN 2D CHARACTER & SPEECH BUBBLE HELPERS =================
+  function drawSpeechBubble(ctx, x, y, maxW, tailX, tailY, speaker, text, accent) {
+    ctx.save();
+    ctx.font = "600 13px -apple-system, BlinkMacSystemFont, sans-serif";
+    const words = String(text).split(" ");
+    const lines = [];
+    let cur = "";
+    const padX = 14;
+    const innerW = maxW - padX * 2;
+    for (let i = 0; i < words.length; i++) {
+      const test = cur ? cur + " " + words[i] : words[i];
+      if (ctx.measureText(test).width > innerW && cur) {
+        lines.push(cur);
+        cur = words[i];
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+
+    const lineH = 18;
+    const boxH = 28 + lines.length * lineH;
+    const boxW = Math.min(maxW, Math.max(180, Math.max(...lines.map((l) => ctx.measureText(l).width)) + padX * 2));
+    const bx = Math.max(10, Math.min(ctx.canvas.width - boxW - 10, x - boxW / 2));
+    const by = Math.max(10, Math.min(ctx.canvas.height - boxH - 12, y));
+
+    // Bubble tail pointing to character
+    ctx.fillStyle = "rgba(248, 250, 252, 0.96)";
+    ctx.strokeStyle = "#0b0f17";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    const anchorX = Math.max(bx + 18, Math.min(bx + boxW - 18, tailX));
+    const anchorY = tailY > by + boxH / 2 ? by + boxH - 1 : by + 1;
+    ctx.moveTo(anchorX - 8, anchorY);
+    ctx.lineTo(tailX, tailY);
+    ctx.lineTo(anchorX + 8, anchorY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bubble body
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Speaker label
+    ctx.fillStyle = accent || "#0284c7";
+    ctx.font = "800 9px -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(speaker, bx + padX, by + 15);
+
+    // Dialogue text
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "600 13px -apple-system, BlinkMacSystemFont, sans-serif";
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], bx + padX, by + 33 + i * lineH);
+    }
+    ctx.restore();
+  }
+
+  function drawStandingCharacter(ctx, x, y, who, facing, time, isTalking, hasPhone) {
+    const scale = who === "son" ? 0.76 : 1.0;
+    const bob = Math.sin(time * 2.6 + (who === "father" ? 0 : 1.5)) * 1.6;
+    const mouthOpen = isTalking ? Math.abs(Math.sin(time * 14)) * 3.2 + 1 : 0.6;
+
+    const palette = {
+      father: { coat: "#334155", scarf: "#38bdf8", skin: "#e8be9e", hair: "#1f2937" },
+      son: { coat: "#2563eb", scarf: "#93c5fd", skin: "#f0cab0", hair: "#292524" },
+      ramon: { coat: "#d97706", scarf: "#fde68a", skin: "#d49b72", hair: "#1c1917" },
+      elena: { coat: "#0891b2", scarf: "#cffafe", skin: "#f0cab0", hair: "#4a2c2a" },
+    }[who] || { coat: "#334155", scarf: "#38bdf8", skin: "#e8be9e", hair: "#1f2937" };
+
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.scale(facing * scale, scale);
+
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 42, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Legs
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#0b0f17";
+    ctx.lineWidth = 2;
+    ctx.fillRect(-9, 16, 7, 24); ctx.strokeRect(-9, 16, 7, 24);
+    ctx.fillRect(2, 16, 7, 24); ctx.strokeRect(2, 16, 7, 24);
+
+    // Backpack
+    ctx.fillStyle = "#5c4033";
+    ctx.beginPath();
+    ctx.roundRect(-18, -14, 9, 24, 3);
+    ctx.fill(); ctx.stroke();
+
+    // Torso / jacket
+    ctx.fillStyle = palette.coat;
+    ctx.beginPath();
+    ctx.roundRect(-13, -16, 26, 35, 7);
+    ctx.fill(); ctx.stroke();
+
+    // Collar/accent
+    ctx.fillStyle = palette.scarf;
+    ctx.fillRect(-8, -16, 16, 5);
+
+    // Arm (holding phone if talking on phone)
+    ctx.strokeStyle = "#0b0f17";
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    if (hasPhone) {
+      ctx.moveTo(4, -8);
+      ctx.lineTo(16, -18);
+      ctx.lineTo(11, -28);
+    } else if (isTalking) {
+      ctx.moveTo(4, -6);
+      ctx.lineTo(17, -4 + Math.sin(time * 8) * 3);
+    } else {
+      ctx.moveTo(4, -8);
+      ctx.lineTo(8, 12);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = palette.coat;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    if (hasPhone) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(8, -33, 5, 8);
+    }
+
+    // Head
+    ctx.fillStyle = palette.skin;
+    ctx.strokeStyle = "#0b0f17";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -29, 13, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // Hair
+    ctx.fillStyle = palette.hair;
+    ctx.beginPath();
+    ctx.arc(-2, -32, 13, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Eye
+    ctx.fillStyle = "#0b0f17";
+    ctx.beginPath();
+    ctx.arc(6, -30, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mouth (animated when speaking)
+    ctx.fillStyle = "#7f1d1d";
+    ctx.beginPath();
+    ctx.ellipse(7, -23, 3.2, mouthOpen, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   // ================= CUTSCENE PLAYER =================
-  function playCutscene({ kicker, rightChar, lines, onComplete }) {
+  function stopCutsceneAnimation() {
+    if (cutsceneAnimId !== null) { cancelAnimationFrame(cutsceneAnimId); cutsceneAnimId = null; }
+  }
+
+  function playCutscene({ kicker, rightChar, fx, lines, onComplete }) {
+    stopCutsceneAnimation();
     let idx = 0;
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
+      stopCutsceneAnimation();
       hideModal("screen-cutscene");
       if (onComplete) onComplete();
     };
 
     els["cs-kicker"].textContent = kicker || "STORY MOMENT";
-    els["cs-right-dot"].className = "cs-char " + (rightChar || "hidden");
+    const canvas = els["cutsceneCanvas"];
+    const ctx = canvas.getContext("2d");
 
-    const showLine = (i) => {
-      const l = lines[i];
-      els["cs-speaker"].textContent = l.speaker;
-      els["cs-speaker"].className =
-        "intro-speaker" + (l.speaker === "FATHER" ? " dad" : "");
-      els["cs-line"].textContent = l.text;
-      TLJ.Audio.dialogueCue((l.speaker || "father").toLowerCase());
-      els["btn-cs-next"].textContent = i === lines.length - 1 ? "CONTINUE" : "NEXT";
-    };
+    // Pre-generate rising comeback fire sparks for revival scene
+    const sparks = [];
+    for (let s = 0; s < 36; s++) {
+      sparks.push({
+        x: (Math.random() - 0.5) * 90,
+        y: Math.random() * 110,
+        vy: 45 + Math.random() * 75,
+        size: 1.8 + Math.random() * 2.8,
+        hue: Math.random() > 0.4 ? "#fb923c" : "#fde047",
+      });
+    }
 
-    els["btn-cs-next"].onclick = () => {
+    const advance = () => {
       idx++;
       if (idx >= lines.length) finish();
-      else showLine(idx);
+      else {
+        TLJ.Audio.dialogueCue((lines[idx].speaker || "father").toLowerCase());
+        els["btn-cs-next"].textContent = idx === lines.length - 1 ? "CONTINUE" : "NEXT";
+      }
     };
+
+    els["btn-cs-next"].onclick = advance;
     els["btn-cs-skip"].onclick = finish;
 
     showModal("screen-cutscene");
-    showLine(0);
+    TLJ.Audio.dialogueCue((lines[0].speaker || "father").toLowerCase());
+    els["btn-cs-next"].textContent = lines.length === 1 ? "CONTINUE" : "NEXT";
+
+    let t = 0;
+    let reunionRun = 0;
+    function frame() {
+      if (done) return;
+      t += 0.016;
+      const w = canvas.width;
+      const h = canvas.height;
+      const line = lines[idx] || lines[0];
+      const speaker = (line.speaker || "FATHER").toUpperCase();
+      const fatherSpeaking = speaker === "FATHER";
+
+      // Atmospheric backdrop
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      if (fx === "revival" && idx >= lines.length - 1) {
+        grad.addColorStop(0, "#1c0a0a");
+        grad.addColorStop(1, "#451a03");
+      } else if (fx === "reunion") {
+        grad.addColorStop(0, "#0f172a");
+        grad.addColorStop(1, "#1e3a5f");
+      } else {
+        grad.addColorStop(0, "#0b1120");
+        grad.addColorStop(1, "#1e293b");
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, h - 44, w, 44);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.beginPath(); ctx.moveTo(0, h - 44); ctx.lineTo(w, h - 44); ctx.stroke();
+
+      let fX = 125;
+      const fY = h - 86;
+      let rX = w - 125;
+      const rY = h - 86;
+      const rWho = rightChar === "ramon" || rightChar === "elena" || rightChar === "son" ? rightChar : "ramon";
+
+      // Special reunion choreography: Son hidden behind crate on line 0, peeks on line 1, runs out on line 2, hugs on line 3!
+      if (fx === "reunion") {
+        if (idx >= 2) reunionRun = Math.min(1, reunionRun + 0.018);
+        const ease = 1 - Math.pow(1 - reunionRun, 2);
+        fX = 140 + ease * (w / 2 - 14 - 140);
+        rX = (w - 115) - ease * ((w - 115) - (w / 2 + 12));
+
+        // Draw Father
+        drawStandingCharacter(ctx, fX, fY, "father", 1, t, fatherSpeaking, false);
+
+        // Draw Son (hidden behind shelter crate at idx 0, peeking at idx 1, running out at idx 2, hugging at idx 3)
+        if (idx === 0) {
+          // Hidden — just show shelter crate
+          ctx.fillStyle = "#334155"; ctx.strokeStyle = "#0b0f17"; ctx.lineWidth = 2;
+          ctx.fillRect(w - 145, h - 102, 58, 58); ctx.strokeRect(w - 145, h - 102, 58, 58);
+          ctx.fillStyle = "#94a3b8"; ctx.font = "700 8px -apple-system, sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("SHELTER", w - 116, h - 72);
+        } else {
+          if (idx === 1) {
+            drawStandingCharacter(ctx, w - 115, fY + 12, "son", -1, t, true, false);
+            ctx.fillStyle = "#334155"; ctx.strokeStyle = "#0b0f17"; ctx.lineWidth = 2;
+            ctx.fillRect(w - 145, h - 92, 58, 48); ctx.strokeRect(w - 145, h - 92, 58, 48);
+          } else {
+            drawStandingCharacter(ctx, rX, fY + 6, "son", -1, t, !fatherSpeaking, false);
+            if (idx >= 3 && reunionRun > 0.85) {
+              // Warm golden embrace aura when they hug!
+              ctx.fillStyle = "rgba(253, 224, 71, 0.25)";
+              ctx.beginPath(); ctx.arc(w / 2, fY - 6, 48, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = "#fef08a"; ctx.font = "800 10px -apple-system, sans-serif"; ctx.textAlign = "center";
+              ctx.fillText("♥ REUNITED", w / 2, fY - 64);
+            }
+          }
+        }
+      } else {
+        // Revival fire sparks surging behind Father on comeback line
+        if (fx === "revival" && idx >= lines.length - 1) {
+          ctx.fillStyle = "rgba(251, 146, 60, 0.22)";
+          ctx.beginPath(); ctx.arc(fX, fY - 8, 56 + Math.sin(t * 10) * 6, 0, Math.PI * 2); ctx.fill();
+          for (let s = 0; s < sparks.length; s++) {
+            const sp = sparks[s];
+            sp.y += sp.vy * 0.016;
+            if (sp.y > 140) { sp.y = 0; sp.x = (Math.random() - 0.5) * 90; }
+            ctx.fillStyle = sp.hue;
+            ctx.globalAlpha = Math.max(0, 1 - sp.y / 140);
+            ctx.beginPath();
+            ctx.arc(fX + sp.x, fY + 34 - sp.y, sp.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        drawStandingCharacter(ctx, fX, fY, "father", 1, t, fatherSpeaking, false);
+        drawStandingCharacter(ctx, rX, rY, rWho, -1, t, !fatherSpeaking, false);
+      }
+
+      // Speech bubble with tail pointing to active speaker
+      if (fatherSpeaking) {
+        drawSpeechBubble(ctx, w * 0.45, h - 108, 340, fX + 18, fY - 14, "FATHER", line.text, "#d97706");
+      } else {
+        const accent = rWho === "ramon" ? "#d97706" : rWho === "elena" ? "#0891b2" : "#2563eb";
+        const tailX = fx === "reunion" ? rX - 10 : rX - 18;
+        drawSpeechBubble(ctx, w * 0.56, 22, 340, tailX, rY - 26, speaker, line.text, accent);
+      }
+
+      cutsceneAnimId = requestAnimationFrame(frame);
+    }
+    cutsceneAnimId = requestAnimationFrame(frame);
   }
 
   // ================= INTRO CINEMATIC =================
@@ -711,7 +1026,30 @@ TLJ.UI = (function () {
     introAnimId = requestAnimationFrame(frame);
   }
 
+  function drawTrainZombieSilhouette(ctx, x, y, t, seed) {
+    const lunge = Math.sin(t * 9 + seed) * 3;
+    ctx.save();
+    ctx.translate(x + lunge, y);
+    ctx.fillStyle = "#22c55e";
+    ctx.strokeStyle = "#0b0f17";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -10, 7, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#166534";
+    ctx.fillRect(-6, -3, 12, 18);
+    ctx.strokeRect(-6, -3, 12, 18);
+    // Outstretched arms banging on window
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(4, 2); ctx.lineTo(13, -3 + Math.sin(t * 14 + seed) * 3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawIntroScene(ctx, w, h, id, t) {
+    // Dark railway station atmosphere
     ctx.fillStyle = "#06080d";
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
@@ -719,53 +1057,159 @@ TLJ.UI = (function () {
     for (let x = 60; x < w; x += 120) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h - 70); ctx.stroke();
     }
-    ctx.fillStyle = "#111827"; ctx.fillRect(0, h - 70, w, 70);
+
+    // Track bed & platform
+    ctx.fillStyle = "#0b0f17";
+    ctx.fillRect(0, h - 92, w, 24);
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(0, h - 70, w, 70);
     ctx.strokeStyle = "rgba(250, 204, 21, 0.45)";
     ctx.beginPath(); ctx.moveTo(0, h - 66); ctx.lineTo(w, h - 66); ctx.stroke();
 
-    const trainOffset = id === "station" ? 0 : id === "chaos" ? Math.min(180, t * 55) : 220;
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+    // Train horizontal position across the 4 beats
+    const trainOffset =
+      id === "station" ? 0 :
+      id === "chaos" ? Math.min(40, t * 12) :
+      id === "phone_son" ? 40 + t * 95 :
+      400 + t * 180;
+
+    // Draw 3 train compartments (Rear = 0 with zombies, Middle = 1, Front = 2 with Son)
+    const carW = 210;
+    const carGap = 14;
+    const baseTrainX = 48 + trainOffset;
+    const trainY = h - 196;
+
     for (let c = 0; c < 3; c++) {
-      const tx = 70 + c * 225 + trainOffset;
-      ctx.fillStyle = "#0f172a"; ctx.fillRect(tx, h - 185, 210, 110);
-      ctx.strokeRect(tx, h - 185, 210, 110);
-      ctx.fillStyle = id === "chaos" && Math.sin(t * 18 + c) > 0 ? "rgba(239,68,68,0.35)" : "rgba(253,224,71,0.22)";
-      ctx.fillRect(tx + 20, h - 160, 42, 34);
-      ctx.fillRect(tx + 84, h - 160, 42, 34);
-      ctx.fillRect(tx + 148, h - 160, 42, 34);
+      const tx = baseTrainX + c * (carW + carGap);
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.fillRect(tx, trainY, carW, 112);
+      ctx.strokeRect(tx, trainY, carW, 112);
+
+      // Train windows
+      const isRear = c === 0;
+      const isFront = c === 2;
+      for (let win = 0; win < 3; win++) {
+        const wx = tx + 18 + win * 62;
+        const wy = trainY + 22;
+        ctx.fillStyle = isRear && id !== "station"
+          ? "rgba(239, 68, 68, 0.28)"
+          : "rgba(253, 224, 71, 0.18)";
+        ctx.fillRect(wx, wy, 44, 38);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.strokeRect(wx, wy, 44, 38);
+
+        // Show zombies inside the LAST (rear) compartment in chaos & phone_son
+        if (isRear && (id === "chaos" || id === "phone_son")) {
+          drawTrainZombieSilhouette(ctx, wx + 20, wy + 26, t, win * 2.1);
+        }
+
+        // Show Son at the front car window once boarded!
+        if (isFront && win === 1 && ((id === "station" && t >= 1.5) || id === "chaos" || id === "phone_son")) {
+          ctx.save();
+          ctx.fillStyle = "#f0cab0";
+          ctx.strokeStyle = "#0b0f17";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(wx + 22, wy + 18, 9, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#2563eb";
+          ctx.fillRect(wx + 12, wy + 27, 20, 11);
+          if (id === "phone_son") {
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(wx + 31, wy + 14, 4, 8);
+          }
+          ctx.restore();
+        }
+      }
     }
 
     if (id === "station") {
-      drawDotPerson(ctx, w / 2 - 22, h - 86, 12, "#ffffff", "#38bdf8");
-      drawDotPerson(ctx, w / 2 + 12, h - 82, 8.5, "#38bdf8", "#93c5fd");
+      // Father on platform; Son walks and boards the front train car
+      const fX = 330;
+      const fY = h - 108;
+      drawStandingCharacter(ctx, fX, fY, "father", 1, t, t < 1.6, false);
+
+      if (t < 1.5) {
+        const boardX = 395 + (t / 1.5) * 185;
+        drawStandingCharacter(ctx, boardX, h - 102, "son", 1, t, false, false);
+        drawSpeechBubble(ctx, 210, h - 126, 220, fX - 10, fY - 22, "FATHER", "Get on quick—I'm right behind you!", "#d97706");
+      } else {
+        const winX = baseTrainX + 2 * (carW + carGap) + 102;
+        drawSpeechBubble(ctx, winX - 20, 26, 210, winX, trainY + 34, "SON", "Dad, hurry! The doors are closing!", "#2563eb");
+      }
     } else if (id === "chaos") {
-      ctx.fillStyle = `rgba(239, 68, 68, ${0.08 + 0.08 * Math.sin(t * 14)})`;
+      // Red emergency siren flash + Father panicking seeing zombies in last compartment
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.07 + 0.08 * Math.sin(t * 14)})`;
       ctx.fillRect(0, 0, w, h);
-      const sep = Math.min(180, t * 55);
-      drawDotPerson(ctx, w / 2 - 24 - sep, h - 86, 12, "#ffffff", "#38bdf8");
-      drawDotPerson(ctx, w / 2 + 24 + sep, h - 82, 8.5, "#38bdf8", "#93c5fd");
-      const doorH = Math.min(h - 70, t * 140);
-      ctx.fillStyle = "#1e293b"; ctx.fillRect(w / 2 - 8, 0, 16, doorH);
-      ctx.strokeStyle = "#ef4444"; ctx.strokeRect(w / 2 - 8, 0, 16, doorH);
-    } else {
-      const isDad = id === "phone_dad";
-      drawDotPerson(ctx, 130, h - 90, 13, "#ffffff", "#fbbf24");
-      drawDotPerson(ctx, w - 130, h - 86, 9.5, "#38bdf8", "#93c5fd");
-      const signalAlpha = isDad && t > 2.6 ? Math.max(0, 1 - (t - 2.6)) : 0.85;
-      ctx.strokeStyle = isDad ? `rgba(251, 191, 36, ${signalAlpha})` : `rgba(56, 189, 248, ${signalAlpha})`;
+      const fX = 275;
+      const fY = h - 108;
+      drawStandingCharacter(ctx, fX, fY, "father", -1, t, true, false);
+      drawSpeechBubble(ctx, 370, h - 130, 250, fX + 14, fY - 22, "FATHER", "Zombies in the back car! Lock the door!", "#dc2626");
+    } else if (id === "phone_son") {
+      // Train rolling away; Son calls Father from the train window
+      const fX = 140;
+      const fY = h - 108;
+      drawStandingCharacter(ctx, fX, fY, "father", 1, t, false, true);
+
+      const sonWinX = Math.min(w - 50, baseTrainX + 2 * (carW + carGap) + 102);
+      const sonWinY = trainY + 40;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      for (let x = 165; x <= w - 165; x += 6) {
-        const amp = (isDad && t > 2.5 ? 2 : 12) * Math.sin((x - 165) * 0.08 + t * 12);
-        const y = h / 2 - 10 + amp * (Math.random() * 0.4 + 0.6);
-        if (x === 165) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      for (let x = fX + 26; x <= sonWinX - 18; x += 6) {
+        const amp = 10 * Math.sin((x - fX) * 0.08 + t * 12);
+        const y = (fY - 28 + sonWinY) / 2 + amp * (Math.random() * 0.4 + 0.6);
+        if (x === fX + 26) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
-      if (isDad && t > 2.6) {
-        ctx.fillStyle = "rgba(239, 68, 68, 0.7)";
+
+      drawSpeechBubble(ctx, Math.min(w - 130, sonWinX - 30), 22, 215, sonWinX, sonWinY - 6, "SON", "Dad... I'm scared.", "#2563eb");
+    } else {
+      // Train vanished; Father finishes call, picks up dropped pistol on platform, aims forward
+      const fX = 175;
+      const fY = h - 108;
+      const pickingUp = t >= 2.0 && t < 3.0;
+      const hasGun = t >= 2.6;
+      const crouchY = pickingUp ? Math.sin(((t - 2.0) / 1.0) * Math.PI) * 14 : 0;
+
+      // Dropped pistol glinting on platform before pickup
+      if (!hasGun) {
+        ctx.save();
+        ctx.translate(232, h - 72);
+        ctx.fillStyle = "#94a3b8";
+        ctx.strokeStyle = "#0b0f17";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(0, 0, 14, 5); ctx.strokeRect(0, 0, 14, 5);
+        ctx.fillRect(0, 5, 5, 6); ctx.strokeRect(0, 5, 5, 6);
+        if (Math.sin(t * 10) > 0) {
+          ctx.fillStyle = "rgba(250, 204, 21, 0.8)";
+          ctx.beginPath(); ctx.arc(14, 1, 3, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      drawStandingCharacter(ctx, fX, fY + crouchY, "father", 1, t, t < 2.1, t < 2.0);
+
+      // Draw pistol in Father's hand once picked up!
+      if (hasGun) {
+        ctx.save();
+        ctx.translate(fX + 18, fY - 6);
+        ctx.fillStyle = "#334155";
+        ctx.strokeStyle = "#0b0f17";
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(0, -3, 15, 5); ctx.strokeRect(0, -3, 15, 5);
+        ctx.restore();
+      }
+
+      drawSpeechBubble(ctx, 290, h - 126, 275, fX + 14, fY - 22 + crouchY, "FATHER", "Don't worry, son. I'll be there. I promise.", "#d97706");
+
+      if (t > 2.3) {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
         ctx.font = "700 11px -apple-system, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("SIGNAL LOST", w / 2, h / 2 - 32);
+        ctx.fillText("SIGNAL LOST", w / 2, 34);
       }
     }
   }
@@ -846,8 +1290,8 @@ TLJ.UI = (function () {
         ctx.fillStyle = `rgba(56, 189, 248, ${Math.min(0.38, glowAlpha)})`;
         ctx.beginPath(); ctx.arc((fatherX + sonX) / 2, y, 48, 0, Math.PI * 2); ctx.fill();
       }
-      drawDotPerson(ctx, fatherX, y, 13, "#ffffff", "#fbbf24");
-      drawDotPerson(ctx, sonX, y + 4, 9.5, "#38bdf8", "#93c5fd");
+      drawStandingCharacter(ctx, fatherX, y - 22, "father", 1, t, false, false);
+      drawStandingCharacter(ctx, sonX, y - 16, "son", -1, t, false, false);
 
       if (progress > 0.9) {
         ctx.fillStyle = "rgba(248, 250, 252, 0.9)";

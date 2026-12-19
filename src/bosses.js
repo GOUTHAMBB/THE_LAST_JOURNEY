@@ -32,7 +32,7 @@ TLJ.Bosses = (function () {
     if (isMajor) {
       const tier = wave / 10; // 1..4
       return {
-        name: `TERRITORY OVERLORD (WAVE ${wave})`,
+        name: `TERRITORY OVERLORD (STAGE ${wave})`,
         hp: 20 + tier * 14,
         speed: 76 + tier * 5,
         radius: 28 + tier * 1.5,

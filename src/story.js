@@ -168,34 +168,49 @@ TLJ.Story = (function () {
     "It's over. The gate is open. I kept my promise.",
   ];
 
-  // Intro cinematic beats (dark railway station, separation, phone call)
+  // Intro cinematic beats: son boards train, zombies spotted in rear compartment, window phone call, father picks up gun
   const INTRO_SCENES = [
     {
       id: "station",
-      duration: 3.4,
+      duration: 3.6,
       caption: "ABANDONED RAILWAY STATION — 6:54 PM",
-      sub: "A father and his young son wait on Platform 4 for the last northbound train.",
+      sub: "Your son boards the northbound train just as emergency sirens echo through the concourse.",
     },
     {
       id: "chaos",
-      duration: 3.2,
-      caption: "EMERGENCY SIRENS ERUPT",
-      sub: "Panic swallows the concourse. Blast doors slam shut, splitting them apart.",
+      duration: 3.6,
+      caption: "INFECTED IN THE LAST COMPARTMENT",
+      sub: "Zombies lunge inside the rear car! Doors slam shut and the train begins to roll away.",
     },
     {
       id: "phone_son",
       duration: 3.6,
       speaker: "SON",
       caption: "\"Dad... I'm scared.\"",
-      sub: "Through heavy static, his trembling voice breaks over the final bar of signal.",
+      sub: "Through the moving train window, he presses his phone to the glass as the train pulls out.",
     },
     {
       id: "phone_dad",
-      duration: 3.6,
+      duration: 3.8,
       speaker: "FATHER",
       caption: "\"Don't worry, son. I'll be there. I promise.\"",
-      sub: "The line drops dead. Just a little further, son.",
+      sub: "The signal breaks. Father picks up a dropped pistol on the platform and steps into the dark.",
     },
+  ];
+
+  // Act 3: Companion introduction cutscenes (Stage 07 & Stage 18)
+  const RAMON_JOIN_LINES = [
+    { speaker: "RAMON", text: "Easy, easy! Lower the gun—I'm not one of them." },
+    { speaker: "FATHER", text: "I'm looking for my son. The northbound train left without me." },
+    { speaker: "RAMON", text: "Name's Ramon. I know these streets better than anyone alive." },
+    { speaker: "RAMON", text: "You won't make it north alone. I've got your flank—let's move." },
+  ];
+
+  const ELENA_JOIN_LINES = [
+    { speaker: "ELENA", text: "Over here! Behind the barricade—quietly!" },
+    { speaker: "FATHER", text: "Are you hurt? We're trying to reach the North Shelter." },
+    { speaker: "ELENA", text: "I'm Elena, paramedic. My clinic went dark two nights ago." },
+    { speaker: "ELENA", text: "I can patch small wounds if you drop low. Take me with you." },
   ];
 
   // Act 4: Wife's death revelation (exact user dialogue)
@@ -231,13 +246,100 @@ TLJ.Story = (function () {
     { speaker: "FATHER", text: "NOT YET. MY SON IS WAITING." },
   ];
 
-  // Act 8: Final Reunion dialogue
+  // Act 8: Final Reunion dialogue (Son hidden at first, Dad calls, Son responds & runs out to hug)
   const REUNION_LINES = [
-    { speaker: "SON", text: "Dad! You came!" },
-    { speaker: "FATHER", text: "I told you I would." },
-    { speaker: "SON", text: "I was scared." },
-    { speaker: "FATHER", text: "I know, buddy. I'm here now. I'm not letting go again." },
+    { speaker: "FATHER", text: "Son...? Are you in here? It's Dad." },
+    { speaker: "SON", text: "...Dad? Is it really you?" },
+    { speaker: "SON", text: "Dad! You came! I was so scared!" },
+    { speaker: "FATHER", text: "I told you I would. I'm here now—I'm not letting go again." },
   ];
+
+  // Villain / Boss intros & dying human-awakening lines (real person briefly breaking through)
+  const BOSS_INTROS = {
+    5: [
+      { speaker: "WATCHMAN", text: "Wait... stay back! I can't control my hands!" },
+      { speaker: "FATHER", text: "I'm sorry. I have to pass to reach my son." },
+    ],
+    10: [
+      { speaker: "WARDEN", text: "Stay back... please... my body won't stop moving!" },
+      { speaker: "FATHER", text: "I'm sorry. I have to get through to find my son." },
+    ],
+    15: [
+      { speaker: "CLERK", text: "No... don't look at me... get out of the arcade!" },
+      { speaker: "FATHER", text: "Hang on. I'll end this." },
+    ],
+    20: [
+      { speaker: "FOREMAN", text: "Run... while I can still hold the gate back..." },
+      { speaker: "FATHER", text: "I'll end this quickly. Hold on." },
+    ],
+    25: [
+      { speaker: "NURSE", text: "The stairs... they're trapped... turn back..." },
+      { speaker: "FATHER", text: "I can't turn back. He's waiting." },
+    ],
+    30: [
+      { speaker: "ENGINEER", text: "Turn around... the tunnels swallow everyone." },
+      { speaker: "FATHER", text: "Not me. I made a promise." },
+    ],
+    35: [
+      { speaker: "SENTRY", text: "Perimeter breached... save yourself..." },
+      { speaker: "FATHER", text: "I'm saving my son." },
+    ],
+    40: [
+      { speaker: "CAPTAIN", text: "I tried to guard this bridge for them... I failed." },
+      { speaker: "FATHER", text: "Rest easy. I'll carry it from here." },
+    ],
+    45: [
+      { speaker: "SCOUT", text: "The lights are so close... don't let it stop you..." },
+      { speaker: "FATHER", text: "I won't. Just a little further." },
+    ],
+    50: [
+      { speaker: "HARBINGER", text: "You dragged yourself through fifty ruins... for one boy?" },
+      { speaker: "FATHER", text: "He's everything I have left. Move." },
+    ],
+  };
+
+  const BOSS_DEATH_HUMAN = {
+    5: [
+      { speaker: "WATCHMAN", text: "Thank you... take my spare magazines." },
+      { speaker: "WATCHMAN", text: "Look for Ramon's House past the market. He'll help you." },
+    ],
+    10: [
+      { speaker: "DOCTOR", text: "Thank you... the noise finally stopped." },
+      { speaker: "DOCTOR", text: "The evacuation convoy went north. Keep your ammo close... save him." },
+    ],
+    15: [
+      { speaker: "CLERK", text: "The quiet feels so good... take my ammo." },
+      { speaker: "CLERK", text: "Stay off the main tracks if you can. Good luck, dad." },
+    ],
+    20: [
+      { speaker: "FOREMAN", text: "I can feel the cold air again... thank you." },
+      { speaker: "FOREMAN", text: "Follow the hospital road past the smelter. Don't look back." },
+    ],
+    25: [
+      { speaker: "NURSE", text: "Take what's left in my pack... you'll need it underground." },
+      { speaker: "NURSE", text: "Don't stop until you hear his voice again." },
+    ],
+    30: [
+      { speaker: "ENGINEER", text: "The surface hatch is clear... I'm finally free." },
+      { speaker: "ENGINEER", text: "Just a little further, father. He's still out there." },
+    ],
+    35: [
+      { speaker: "SENTRY", text: "Good shot... take my reserve rounds." },
+      { speaker: "SENTRY", text: "The highway ramp is straight ahead. Bring him home." },
+    ],
+    40: [
+      { speaker: "CAPTAIN", text: "I see the stars again... you beat it." },
+      { speaker: "CAPTAIN", text: "The North Shelter floodlights are just past Pinecrest. Go." },
+    ],
+    45: [
+      { speaker: "SCOUT", text: "Five streets left... take every bullet I carried." },
+      { speaker: "SCOUT", text: "You're almost home. Finish this for both of us." },
+    ],
+    50: [
+      { speaker: "SURVIVOR", text: "...I was someone's father once, too." },
+      { speaker: "SURVIVOR", text: "Open the gate. Don't keep your boy waiting." },
+    ],
+  };
 
   function getStageName(stage) {
     const idx = Math.max(0, Math.min(STAGE_NAMES.length - 1, stage - 1));
@@ -265,10 +367,14 @@ TLJ.Story = (function () {
     NOTES,
     INTRO_SCENES,
     WIFE_REVELATION_LINES,
+    RAMON_JOIN_LINES,
+    ELENA_JOIN_LINES,
     SACRIFICE_RAMON_LINES,
     SACRIFICE_ELENA_LINES,
     REVIVAL_LINES,
     REUNION_LINES,
+    BOSS_INTROS,
+    BOSS_DEATH_HUMAN,
     getStageName,
     getNextDestinationName,
     getNoteForStage,

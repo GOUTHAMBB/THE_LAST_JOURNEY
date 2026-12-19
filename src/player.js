@@ -50,6 +50,7 @@ TLJ.Player = (function () {
       this.crusherShotsRemaining = 0;
       this.crusherShotTimer = 0;
       this.crusherFlash = 0;
+      this.revivedGlow = false; // Persistent fiery comeback spark glow on Stage 50 Phase 2
 
       // Upgrades tracking
       this.speedMult = 1.0;

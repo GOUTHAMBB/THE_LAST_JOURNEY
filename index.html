@@ -129,6 +129,7 @@
             <button id="btn-audio-menu" class="btn secondary">AUDIO MIXER</button>
           </div>
           <button id="btn-watch-intro" class="btn ghost">WATCH INTRO STORY</button>
+          <button id="btn-story-scenes" class="btn ghost">STORY SCENES &amp; CONVERSATIONS</button>
         </div>
 
         <div class="menu-footer">
@@ -154,19 +155,35 @@
       </div>
     </div>
 
-    <!-- STORY CUTSCENE MODAL (Wife revelation, Companion sacrifices, Final boss 2nd chance) -->
+    <!-- STORY CUTSCENE MODAL (Animated 2D Character Conversations with Speech Bubbles) -->
     <div id="screen-cutscene" class="overlay-screen hidden cutscene-overlay">
       <div class="cutscene-card">
         <div id="cs-kicker" class="wave-complete-kicker">STORY MOMENT</div>
-        <div id="cs-visual" class="cs-visual">
-          <div id="cs-left-dot" class="cs-char father"></div>
-          <div id="cs-right-dot" class="cs-char ramon"></div>
-        </div>
-        <div id="cs-speaker" class="intro-speaker">RAMON</div>
-        <blockquote id="cs-line" class="cutscene-line">...</blockquote>
+        <canvas id="cutsceneCanvas" width="660" height="240"></canvas>
         <div class="modal-actions">
           <button id="btn-cs-next" class="btn primary">NEXT</button>
           <button id="btn-cs-skip" class="btn secondary small">SKIP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STORY SCENES / CONVERSATIONS VIEWER -->
+    <div id="screen-scenes" class="overlay-screen hidden">
+      <div class="modal-card wide center-text">
+        <div class="wave-complete-kicker">PREVIEW ALL CUTSCENES</div>
+        <h2>STORY SCENES &amp; CONVERSATIONS</h2>
+        <div class="menu-row-2" style="margin-top:16px;">
+          <button class="btn secondary scene-btn" data-scene="intro">Intro — Railway Station</button>
+          <button class="btn secondary scene-btn" data-scene="ramon_join">Stage 07 — Ramon Joins</button>
+          <button class="btn secondary scene-btn" data-scene="elena_join">Stage 18 — Elena Joins</button>
+          <button class="btn secondary scene-btn" data-scene="wife">Stage 22 — Wife Revelation</button>
+          <button class="btn secondary scene-btn" data-scene="ramon_sac">Stage 50 — Ramon Sacrifice</button>
+          <button class="btn secondary scene-btn" data-scene="elena_sac">Stage 50 — Elena Sacrifice</button>
+          <button class="btn secondary scene-btn" data-scene="revival">Stage 50 — Revival Flashback</button>
+          <button class="btn secondary scene-btn" data-scene="reunion">Stage 50 — Final Reunion</button>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-scenes" class="btn primary">BACK</button>
         </div>
       </div>
     </div>
@@ -390,17 +407,17 @@
   <!-- Scripts in dependency order -->
   <script src="src/audio.js"></script>
   <script src="src/save.js"></script>
-  <script src="src/story.js"></script>
-  <script src="src/maps.js"></script>
-  <script src="src/environments.js"></script>
-  <script src="src/weapons.js"></script>
-  <script src="src/art.js"></script>
-  <script src="src/player.js"></script>
-  <script src="src/companions.js"></script>
-  <script src="src/enemies.js"></script>
-  <script src="src/bosses.js"></script>
-  <script src="src/waves.js"></script>
-  <script src="src/ui.js"></script>
-  <script src="src/game.js"></script>
+  <script src="src/story.js?v=8"></script>
+  <script src="src/maps.js?v=8"></script>
+  <script src="src/environments.js?v=8"></script>
+  <script src="src/weapons.js?v=8"></script>
+  <script src="src/art.js?v=8"></script>
+  <script src="src/player.js?v=8"></script>
+  <script src="src/companions.js?v=8"></script>
+  <script src="src/enemies.js?v=8"></script>
+  <script src="src/bosses.js?v=8"></script>
+  <script src="src/waves.js?v=8"></script>
+  <script src="src/ui.js?v=8"></script>
+  <script src="src/game.js?v=8"></script>
 </body>
 </html>

@@ -49,6 +49,30 @@ TLJ.Art = (function () {
 
     drawShadow(ctx, 15, 11, 5);
 
+    // Persistent fiery comeback spark glow (Stage 50 Phase 2 until victory)
+    if (player.revivedGlow) {
+      const pulse = 0.55 + Math.sin(time * 8) * 0.25;
+      ctx.save();
+      ctx.fillStyle = `rgba(251, 146, 60, ${0.22 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 16 + Math.sin(time * 6) * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.65 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let s = 0; s < 6; s++) {
+        const a = time * 2.8 + (s * Math.PI * 2) / 6;
+        const r = player.radius + 11 + Math.sin(time * 7 + s * 2) * 5;
+        ctx.fillStyle = s % 2 === 0 ? "#fde047" : "#fb923c";
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // Crusher activation aura
     if (player.crusherFlash > 0) {
       ctx.strokeStyle = `rgba(192, 132, 252, ${player.crusherFlash * 1.8})`;
@@ -288,6 +312,16 @@ TLJ.Art = (function () {
     }
 
     drawShadow(ctx, e.radius * 1.05, e.radius * 0.72, 4);
+
+    // Unmistakable crimson boss ring glow so bosses never blend into walls/HUD
+    if (e.isBoss) {
+      const bp = 0.5 + 0.5 * Math.sin(time * 5);
+      ctx.strokeStyle = e.phase === 2 ? `rgba(251, 113, 133, ${0.55 + bp * 0.35})` : `rgba(239, 68, 68, ${0.45 + bp * 0.3})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 8 + bp * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     ctx.save();
     ctx.rotate(e.angle || 0);
