@@ -451,38 +451,136 @@ TLJ.Art = (function () {
   }
 
   // ================= 5. HAND-DRAWN WALLS, PROPS & EXIT =================
+  const TERRITORY_LABELS = [
+    ["CANTEEN", "TICKETS", "WASHROOM", "WAITING", "BAGGAGE", "OFFICE"],
+    ["HOUSE", "GARAGE", "BAKERY", "PORCH", "SHED", "CAFE"],
+    ["MARKET", "BANK", "SHOP", "OFFICE", "PHARM", "HOTEL"],
+    ["FOUNDRY", "CARGO", "DEPOT", "STORAGE", "SMELTER", "PLANT"],
+    ["ER WING", "WARD", "LAB", "CLINIC", "X-RAY", "SUPPLY"],
+    ["PUMP", "VALVE", "SHAFT", "POWER", "VAULT", "RELAY"],
+    ["BUNKER", "ARMORY", "BARRACKS", "RADAR", "GUARD", "DEPOT"],
+    ["TOLL", "WRECK", "TRUCK", "VAN", "BARRIER", "TANKER"],
+    ["CABIN", "BARN", "SHED", "STORE", "TOWER", "POST"],
+    ["GATE", "TOWER", "SHELTER", "POST", "MED BAY", "POWER"],
+  ];
+
+  const TERRITORY_ACCENTS = [
+    ["#d97706", "#2563eb", "#0d9488", "#64748b", "#92400e", "#475569"],
+    ["#9a3412", "#475569", "#ca8a04", "#3f6212", "#57534e", "#0f766e"],
+    ["#1d4ed8", "#0f766e", "#b45309", "#334155", "#be123c", "#4338ca"],
+    ["#b45309", "#7c2d12", "#374151", "#854d0e", "#991b1b", "#3f3f46"],
+    ["#0369a1", "#0f766e", "#334155", "#be123c", "#1e3a8a", "#475569"],
+    ["#334155", "#1e293b", "#475569", "#0c4a6e", "#27272a", "#3f3f46"],
+    ["#365314", "#4d7c0f", "#3f6212", "#57534e", "#713f12", "#1f2937"],
+    ["#7c2d12", "#334155", "#9a3412", "#475569", "#854d0e", "#1e293b"],
+    ["#78350f", "#3f6212", "#57534e", "#991b1b", "#334155", "#4c1d95"],
+    ["#881337", "#334155", "#0f766e", "#1e3a8a", "#be123c", "#713f12"],
+  ];
+
   function drawWall(ctx, w, env, tier) {
-    // Soft cast shadow onto floor
+    // Soft cast shadow onto floor (creates grounded 2.5D depth)
     if (!w.isBorder) {
-      ctx.fillStyle = "rgba(4, 7, 12, 0.24)";
-      ctx.fillRect(w.x + 5, w.y + 6, w.w, w.h);
+      ctx.fillStyle = "rgba(4, 7, 12, 0.3)";
+      ctx.fillRect(w.x + 7, w.y + 8, w.w, w.h);
     }
 
-    ctx.fillStyle = w.isBorder ? env.wallOuter || env.wallFill : env.wallFill;
+    const baseFill = w.isBorder ? env.wallOuter || env.wallFill : env.wallFill;
+    // Lower front wall face (gives raised rooftop/structure look instead of flat blocks)
+    ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
     ctx.fillRect(w.x, w.y, w.w, w.h);
 
-    // Hand-inked inner bevel & brick/panel lines
+    const roofH = w.isBorder ? w.h : w.h - 10;
+    ctx.fillStyle = baseFill;
+    ctx.fillRect(w.x, w.y, w.w, roofH);
+
+    // Subtle top highlight bevel
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+    ctx.fillRect(w.x + 2, w.y + 2, w.w - 4, 8);
+
+    // Territory-specific hand-drawn structure details + labelled interior buildings
+    if (!w.isBorder) {
+      const tIdx = Math.max(0, Math.min(9, tier));
+      const labels = TERRITORY_LABELS[tIdx];
+      const accents = TERRITORY_ACCENTS[tIdx];
+      const pickIdx = (w.c * 3 + w.r * 5) % labels.length;
+      const label = labels[pickIdx];
+      const accent = accents[pickIdx];
+
+      ctx.save();
+      // Subtle colored awning / roof accent bar on front face
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.72;
+      ctx.fillRect(w.x + 3, w.y + roofH - 6, w.w - 6, 5);
+      ctx.globalAlpha = 1;
+
+      if (tier <= 1) {
+        // Station / Residential: pitched roof ridge & shingle lines
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(w.x + 4, w.y + roofH * 0.42); ctx.lineTo(w.x + w.w - 4, w.y + roofH * 0.42);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.2)";
+        for (let sx = 12; sx < w.w; sx += 14) {
+          ctx.beginPath();
+          ctx.moveTo(w.x + sx, w.y + 4); ctx.lineTo(w.x + sx, w.y + roofH - 7);
+          ctx.stroke();
+        }
+      } else if (tier === 2 || tier === 3) {
+        // Commercial / Industrial: corrugated container ribs
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
+        ctx.lineWidth = 2;
+        for (let rx = 10; rx < w.w; rx += 10) {
+          ctx.beginPath();
+          ctx.moveTo(w.x + rx, w.y + 5); ctx.lineTo(w.x + rx, w.y + roofH - 7);
+          ctx.stroke();
+        }
+      } else if (tier === 6 || tier === 9) {
+        // Military / Safe-Zone: riveted steel barrier plate
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        [[10,10],[w.w-10,10],[10,roofH-12],[w.w-10,roofH-12]].forEach(([dx, dy]) => {
+          ctx.beginPath(); ctx.arc(w.x + dx, w.y + dy, 2, 0, Math.PI * 2); ctx.fill();
+        });
+      } else {
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.26)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(w.x + 6, w.y + roofH * 0.44); ctx.lineTo(w.x + w.w - 6, w.y + roofH * 0.44);
+        ctx.stroke();
+      }
+
+      if (w.seed > 0.46 && tier >= 1) {
+        ctx.strokeStyle = env.wallCrack || "rgba(255,255,255,0.09)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(w.x + 14 + w.seed * 16, w.y + 8);
+        ctx.lineTo(w.x + 26 + w.seed * 16, w.y + 26);
+        ctx.lineTo(w.x + 18 + w.seed * 22, w.y + roofH - 12);
+        ctx.stroke();
+      }
+
+      // Crisp rooftop signboard plaque matching the territory (e.g., CANTEEN, TICKETS, WASHROOM)
+      ctx.fillStyle = "rgba(9, 13, 20, 0.72)";
+      ctx.beginPath();
+      ctx.roundRect(w.x + 8, w.y + 22, w.w - 16, 18, 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
+      ctx.font = "800 8.5px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, w.x + w.w / 2, w.y + 31);
+
+      // Tiny front doorway notch on south wall face
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(w.x + w.w / 2 - 7, w.y + roofH + 1, 14, 9);
+
+      ctx.restore();
+    }
+
+    // Crisp hand-inked outline
     ctx.strokeStyle = env.wallBorder || "#64748b";
     ctx.lineWidth = w.isBorder ? 2 : 1.6;
     ctx.strokeRect(w.x + 0.8, w.y + 0.8, w.w - 1.6, w.h - 1.6);
-
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.25)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(w.x + 6, w.y + w.h * 0.5);
-    ctx.lineTo(w.x + w.w - 6, w.y + w.h * 0.5);
-    ctx.moveTo(w.x + w.w * 0.5, w.y + 6);
-    ctx.lineTo(w.x + w.w * 0.5, w.y + w.h * 0.5);
-    ctx.stroke();
-
-    if (!w.isBorder && tier >= 2 && w.seed > 0.4) {
-      ctx.strokeStyle = env.wallCrack || "rgba(255,255,255,0.09)";
-      ctx.beginPath();
-      ctx.moveTo(w.x + 14 + w.seed * 18, w.y + 12);
-      ctx.lineTo(w.x + 28 + w.seed * 18, w.y + 38);
-      ctx.lineTo(w.x + 20 + w.seed * 24, w.y + 62);
-      ctx.stroke();
-    }
   }
 
   function drawProp(ctx, prop) {
