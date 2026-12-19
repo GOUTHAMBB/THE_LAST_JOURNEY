@@ -1,0 +1,377 @@
+window.TLJ = window.TLJ || {};
+
+TLJ.Companions = (function () {
+  const BANTER = {
+    ramon: [
+      "Watch your ammo—every shot counts now.",
+      "Keep close to cover. Don't wake what we don't have to.",
+      "I've got the corner. You lead.",
+      "Stay sharp, brother. Your boy needs you.",
+    ],
+    elena: [
+      "I've got a spare bandage ready if you drop low.",
+      "Let's move quiet. Some of them haven't noticed us yet.",
+      "Conserve your rounds—I'll chip at the close ones.",
+      "Just a little further. Stay on your feet.",
+    ],
+  };
+
+  class CompanionSystem {
+    constructor() {
+      this.reset();
+    }
+
+    reset() {
+      this.ramon = {
+        id: "ramon",
+        name: "RAMON",
+        role: "Combat Support",
+        joined: false,
+        alive: true,
+        sacrificed: false,
+        x: 0,
+        y: 0,
+        radius: 12,
+        hp: 10,
+        maxHp: 10,
+        speed: 192,
+        angle: 0,
+        fireCooldown: 0,
+        hitFlash: 0,
+        invulnTimer: 0,
+        color: "#f59e0b",
+        ring: "#fde68a",
+        range: 220, // shorter range so player leads most combat
+        bulletDamage: 0.45,
+      };
+      this.elena = {
+        id: "elena",
+        name: "ELENA",
+        role: "Medical Support",
+        joined: false,
+        alive: true,
+        sacrificed: false,
+        x: 0,
+        y: 0,
+        radius: 11.5,
+        hp: 10,
+        maxHp: 10,
+        speed: 198,
+        angle: 0,
+        fireCooldown: 0,
+        healCooldown: 0,
+        healMaxCooldown: 30,
+        hitFlash: 0,
+        invulnTimer: 0,
+        color: "#22d3ee",
+        ring: "#cffafe",
+        range: 255,
+        bulletDamage: 0.55,
+      };
+      this.banterTimer = 14;
+    }
+
+    applySave(saved) {
+      if (!saved || !saved.companions) return;
+      ["ramon", "elena"].forEach((k) => {
+        const src = saved.companions[k];
+        if (!src) return;
+        this[k].joined = !!src.joined;
+        this[k].alive = src.alive !== undefined ? !!src.alive : true;
+        this[k].sacrificed = !!src.sacrificed;
+        this[k].maxHp = 10;
+        this[k].hp = this[k].alive ? Math.max(1, Math.min(10, src.hp || 10)) : 0;
+        if (k === "elena" && typeof src.healCooldown === "number") {
+          this.elena.healCooldown = Math.max(0, src.healCooldown);
+        }
+      });
+    }
+
+    serialize() {
+      return {
+        ramon: {
+          joined: this.ramon.joined,
+          alive: this.ramon.alive,
+          sacrificed: this.ramon.sacrificed,
+          hp: this.ramon.hp,
+          maxHp: this.ramon.maxHp,
+        },
+        elena: {
+          joined: this.elena.joined,
+          alive: this.elena.alive,
+          sacrificed: this.elena.sacrificed,
+          hp: this.elena.hp,
+          maxHp: this.elena.maxHp,
+          healCooldown: this.elena.healCooldown,
+        },
+      };
+    }
+
+    getList() {
+      return [this.ramon, this.elena];
+    }
+
+    getActive() {
+      return this.getList().filter((c) => c.joined && c.alive);
+    }
+
+    placeForStage(stage, player, map, onToast) {
+      if (stage >= 7 && !this.ramon.joined && !this.ramon.sacrificed) {
+        this.ramon.joined = true;
+        this.ramon.alive = true;
+        this.ramon.hp = 10;
+        if (onToast) {
+          onToast("RAMON JOINED YOU — \"I'll watch your flank. Keep moving.\"");
+          TLJ.Audio.dialogueCue("ramon");
+        }
+      }
+
+      if (stage >= 18 && !this.elena.joined && !this.elena.sacrificed) {
+        this.elena.joined = true;
+        this.elena.alive = true;
+        this.elena.hp = 10;
+        this.elena.healCooldown = 0;
+        if (onToast) {
+          onToast("ELENA JOINED YOU — \"I can patch small wounds when you drop low.\"");
+          TLJ.Audio.dialogueCue("elena");
+        }
+      }
+
+      // NO automatic health refill between stages!
+      this.getActive().forEach((c, idx) => {
+        c.x = player.x + (idx === 0 ? -28 : 28);
+        c.y = player.y + (idx === 0 ? 22 : -22);
+        c.fireCooldown = 0.8;
+        c.invulnTimer = 0.8;
+        if (map && TLJ.Maps) {
+          TLJ.Maps.resolveCircleWalls(c, c.radius, map);
+        }
+      });
+    }
+
+    damageCompanion(comp, amount, weaponSystem, onDeathToast) {
+      if (!comp.alive || comp.invulnTimer > 0) return false;
+      comp.hp = Math.max(0, comp.hp - amount);
+      comp.hitFlash = 0.18;
+      comp.invulnTimer = 0.55;
+      if (comp.hp <= 0) {
+        comp.alive = false;
+        if (weaponSystem) weaponSystem.spawnImpact(comp.x, comp.y, comp.color, 20);
+        if (onDeathToast) onDeathToast(`${comp.name} HAS FALLEN!`);
+        TLJ.Audio.gameOver();
+        return true;
+      }
+      return false;
+    }
+
+    sacrifice(id, weaponSystem) {
+      const c = this[id];
+      if (!c || !c.joined || !c.alive) return false;
+      c.alive = false;
+      c.sacrificed = true;
+      c.hp = 0;
+      if (weaponSystem) weaponSystem.spawnImpact(c.x, c.y, c.color, 28);
+      return true;
+    }
+
+    tryMedicalSupport(player, weaponSystem, onDialogue) {
+      const e = this.elena;
+      if (!e.joined || !e.alive || e.healCooldown > 0) return false;
+      // Elena must manage her own health (needs > 2 HP) and only heals when player is low (<= 60% maxHp)
+      if (e.hp <= 2 || player.hp >= player.maxHp || player.hp > player.maxHp * 0.6) return false;
+      const healed = player.heal(1);
+      if (healed > 0) {
+        e.healCooldown = e.healMaxCooldown;
+        if (weaponSystem) weaponSystem.spawnImpact(player.x, player.y, "#4ade80", 10);
+        TLJ.Audio.pickup("health");
+        if (onDialogue) onDialogue("ELENA: \"Hold still—patched you up (+1 HP).\"", "elena");
+        return true;
+      }
+      return false;
+    }
+
+    update(dt, player, enemies, weaponSystem, map, flowField, onDialogue) {
+      const active = this.getActive();
+      if (active.length === 0) return;
+
+      // Elena's medical support cooldown & automatic low-HP aid check
+      if (this.elena.joined && this.elena.alive) {
+        if (this.elena.healCooldown > 0) {
+          this.elena.healCooldown = Math.max(0, this.elena.healCooldown - dt);
+        }
+        this.tryMedicalSupport(player, weaponSystem, onDialogue);
+      }
+
+      this.banterTimer -= dt;
+      if (this.banterTimer <= 0 && enemies.length > 0) {
+        this.banterTimer = 22 + Math.random() * 12;
+        const speaker = active[Math.floor(Math.random() * active.length)];
+        const pool = BANTER[speaker.id];
+        if (pool && onDialogue) {
+          onDialogue(`${speaker.name}: "${pool[Math.floor(Math.random() * pool.length)]}"`, speaker.id);
+        }
+      }
+
+      for (let i = 0; i < active.length; i++) {
+        const c = active[i];
+        if (c.fireCooldown > 0) c.fireCooldown -= dt;
+        if (c.hitFlash > 0) c.hitFlash -= dt;
+        if (c.invulnTimer > 0) c.invulnTimer -= dt;
+
+        // Follow player smartly using BFS flow field around rigid walls
+        const distToPlayer = Math.hypot(player.x - c.x, player.y - c.y);
+        const preferredDist = c.id === "ramon" ? 56 : 78;
+        let moveX = 0;
+        let moveY = 0;
+
+        if (distToPlayer > preferredDist + 14) {
+          if (map && flowField && !TLJ.Maps.hasLineOfSight(c.x, c.y, player.x, player.y, map)) {
+            const flow = TLJ.Maps.getFlowDirection(c.x, c.y, flowField, map);
+            if (flow) { moveX = flow.x; moveY = flow.y; }
+          } else {
+            const dx = player.x - c.x;
+            const dy = player.y - c.y;
+            const len = Math.hypot(dx, dy) || 1;
+            moveX = dx / len; moveY = dy / len;
+          }
+        } else if (distToPlayer < player.radius + c.radius + 14) {
+          const dx = c.x - player.x;
+          const dy = c.y - player.y;
+          const len = Math.hypot(dx, dy) || 1;
+          moveX = (dx / len) * 0.7; moveY = (dy / len) * 0.7;
+        }
+
+        // Dodge active Boss AoE warnings
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
+          if (e.isBoss && e.aoeWarning && !e.dead) {
+            const ad = Math.hypot(c.x - e.x, c.y - e.y);
+            if (ad < e.aoeRadius + 24) {
+              moveX += (c.x - e.x) / (ad || 1);
+              moveY += (c.y - e.y) / (ad || 1);
+            }
+          }
+        }
+
+        const mLen = Math.hypot(moveX, moveY);
+        if (mLen > 0.01) {
+          c.x += (moveX / mLen) * c.speed * dt;
+          c.y += (moveY / mLen) * c.speed * dt;
+        }
+
+        if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(c, c.radius, map);
+
+        // Engage only nearby visible active threats (keeps player as ~70-80% primary damage dealer!)
+        let target = null;
+        let bestDist = c.range;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
+          if (e.dead) continue;
+          // Do not needlessly aggro sleeping zombies far away
+          if (e.state === "idle" && Math.hypot(e.x - player.x, e.y - player.y) > 190) continue;
+          const d = Math.hypot(e.x - c.x, e.y - c.y);
+          if (d >= bestDist) continue;
+          if (map && !TLJ.Maps.hasLineOfSight(c.x, c.y, e.x, e.y, map)) continue;
+          bestDist = d;
+          target = e;
+        }
+
+        if (target) {
+          c.angle = Math.atan2(target.y - c.y, target.x - c.x);
+          if (c.fireCooldown <= 0) {
+            const spread = c.id === "ramon" ? (Math.random() - 0.5) * 0.28 : (Math.random() - 0.5) * 0.18;
+            if (c.id === "ramon") {
+              c.fireCooldown = 1.55;
+              weaponSystem.spawnBullet({
+                x: c.x + Math.cos(c.angle) * 14,
+                y: c.y + Math.sin(c.angle) * 14,
+                angle: c.angle + spread,
+                speed: 560,
+                damage: c.bulletDamage, // 0.45 damage (needs multiple shots!)
+                radius: 3.3,
+                color: "#fde68a",
+                glow: "rgba(245, 158, 11, 0.55)",
+                fromCompanion: true,
+              });
+              TLJ.Audio.companionShoot(true);
+            } else {
+              c.fireCooldown = 1.85;
+              weaponSystem.spawnBullet({
+                x: c.x + Math.cos(c.angle) * 15,
+                y: c.y + Math.sin(c.angle) * 15,
+                angle: c.angle + spread,
+                speed: 680,
+                damage: c.bulletDamage, // 0.55 damage
+                radius: 3.5,
+                color: "#cffafe",
+                glow: "rgba(34, 211, 238, 0.65)",
+                fromCompanion: true,
+              });
+              TLJ.Audio.companionShoot(false);
+            }
+          }
+        } else {
+          c.angle = Math.atan2(player.y - c.y, player.x - c.x);
+        }
+      }
+    }
+
+    render(ctx) {
+      const active = this.getActive();
+      for (let i = 0; i < active.length; i++) {
+        const c = active[i];
+        ctx.save();
+        ctx.translate(c.x, c.y);
+
+        // Subtle medical cross glow on Elena when heal is ready
+        if (c.id === "elena" && c.healCooldown <= 0 && c.hp > 2) {
+          ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, c.radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.rotate(c.angle);
+        ctx.strokeStyle = c.color;
+        ctx.lineWidth = c.id === "elena" ? 2.8 : 3.6;
+        ctx.beginPath();
+        ctx.moveTo(4, 0);
+        ctx.lineTo(c.id === "elena" ? 18 : 15, 0);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = c.hitFlash > 0 ? "#ef4444" : c.color;
+        ctx.shadowColor = c.color;
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(0, 0, c.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = c.ring;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, c.radius - 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Companion HP bar
+        const bw = 28;
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(-bw / 2, -c.radius - 11, bw, 4);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-bw / 2, -c.radius - 11, bw * Math.max(0, c.hp / c.maxHp), 4);
+
+        ctx.fillStyle = c.ring;
+        ctx.font = "700 8px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(c.name, 0, -c.radius - 14);
+
+        ctx.restore();
+      }
+    }
+  }
+
+  return CompanionSystem;
+})();

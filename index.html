@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THE LAST JOURNEY — 50-Stage Survival Story</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <div id="damage-vignette" class="damage-vignette"></div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-top-left">
+          <div class="wave-badge">
+            <span id="hud-stage">STAGE 01 / 50</span>
+            <span class="separator">•</span>
+            <span id="hud-env">RAILWAY STATION &amp; SURROUNDINGS</span>
+          </div>
+          <div class="location-line">
+            <span id="hud-loc-name">Abandoned Railway Station</span>
+            <span class="loc-arrow">→</span>
+            <span id="hud-dest-name">Railway Parking Area</span>
+          </div>
+          <div class="wave-progress-wrap">
+            <div class="wave-progress-bar">
+              <div id="hud-stage-progress" class="wave-progress-fill"></div>
+            </div>
+            <span id="hud-enemies-left" class="enemies-left">0 ENEMIES</span>
+          </div>
+        </div>
+
+        <!-- Final Boss HP bar (Stage 50 & major bosses) -->
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-hud-header">
+            <span id="boss-hud-name">THE HARBINGER</span>
+            <span id="boss-hud-phase" class="boss-phase-badge">PHASE 1</span>
+          </div>
+          <div class="boss-hp-outer">
+            <div id="boss-hp-bar" class="boss-hp-inner"></div>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="journey-map" title="Journey to your son">
+            <div class="journey-label">JOURNEY TO YOUR SON</div>
+            <div class="journey-track">
+              <div id="journey-fill" class="journey-fill"></div>
+              <div id="journey-father-dot" class="journey-dot father"></div>
+              <div class="journey-dot son" title="Son's Safe Location"></div>
+            </div>
+            <div class="journey-sub">
+              <span>STATION</span>
+              <span id="journey-dist">50 TO GO</span>
+              <span>SON</span>
+            </div>
+          </div>
+          <button id="btn-hud-map" class="icon-btn" title="City Journey Map (M)">🗺</button>
+          <button id="btn-pause" class="icon-btn" title="Pause (Esc / P)">❚❚</button>
+        </div>
+      </div>
+
+      <!-- Subtle toast / companion dialogue banner -->
+      <div id="hud-toast" class="hud-toast hidden"></div>
+
+      <div class="hud-bottom">
+        <div class="bottom-left-stack">
+          <!-- Companion status strip -->
+          <div id="companion-hud" class="companion-hud hidden"></div>
+
+          <div class="player-health-panel">
+            <div class="health-header">
+              <span class="health-label">FATHER'S HEALTH</span>
+              <span id="hud-hp-text" class="health-value">15 / 15</span>
+            </div>
+            <div class="health-bar-outer">
+              <div id="hud-hp-bar" class="health-bar-inner"></div>
+            </div>
+            <div class="ammo-row">
+              <span class="ammo-label">AMMUNITION</span>
+              <span id="hud-ammo-text" class="ammo-value">30 BULLETS</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="abilities-panel">
+          <button id="ability-shield" class="ability-card inventory-btn empty" type="button" title="Activate Shield (Q)">
+            <div class="inv-top-row">
+              <span class="ability-key">KEY: Q</span>
+              <span id="shield-count" class="inv-count">×0</span>
+            </div>
+            <div class="ability-name">🛡 SHIELD</div>
+            <div id="shield-status" class="ability-status">FIND ON MAP</div>
+            <div class="ability-cooldown-bar"><div id="shield-cd-fill" class="ability-cd-fill"></div></div>
+          </button>
+
+          <button id="ability-crusher" class="ability-card inventory-btn empty" type="button" title="Activate The Crusher (E)">
+            <div class="inv-top-row">
+              <span class="ability-key">KEY: E</span>
+              <span id="crusher-count" class="inv-count crusher-count">×0</span>
+            </div>
+            <div class="ability-name">✦ THE CRUSHER</div>
+            <div id="crusher-status" class="ability-status">FIND ON MAP</div>
+            <div class="ability-cooldown-bar"><div id="crusher-cd-fill" class="ability-cd-fill crusher-fill"></div></div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN MENU -->
+    <div id="screen-menu" class="overlay-screen">
+      <div class="menu-card">
+        <div class="menu-kicker">JUST A LITTLE FURTHER, SON</div>
+        <h1 class="game-title">THE LAST JOURNEY</h1>
+        <p class="game-subtitle">
+          Separated at the railway station when the sirens began. Navigate fifty city locations, uncover clues, fight alongside survivors—and keep your promise.
+        </p>
+
+        <div class="menu-actions">
+          <button id="btn-continue-save" class="btn primary hidden">CONTINUE JOURNEY</button>
+          <button id="btn-start" class="btn primary">NEW JOURNEY</button>
+          <button id="btn-journey-map-menu" class="btn secondary">CITY JOURNEY MAP</button>
+          <div class="menu-row-2">
+            <button id="btn-instructions" class="btn secondary">INSTRUCTIONS</button>
+            <button id="btn-audio-menu" class="btn secondary">AUDIO MIXER</button>
+          </div>
+          <button id="btn-watch-intro" class="btn ghost">WATCH INTRO STORY</button>
+        </div>
+
+        <div class="menu-footer">
+          <div><span>WASD Move</span> • <span>Mouse Aim &amp; Shoot</span> • <span>Reach EXIT</span></div>
+          <div><span>Q Shield</span> • <span>E The Crusher</span> • <span>M City Map</span> • <span>Esc Pause</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTRO CINEMATIC SCREEN -->
+    <div id="screen-intro" class="overlay-screen hidden">
+      <div class="intro-card">
+        <canvas id="introCanvas" width="760" height="320"></canvas>
+        <div class="intro-dialogue-box">
+          <div id="intro-speaker" class="intro-speaker hidden"></div>
+          <div id="intro-caption" class="intro-caption">ABANDONED RAILWAY STATION — 6:54 PM</div>
+          <div id="intro-sub" class="intro-sub">A father and his young son wait on Platform 4 for the last northbound train.</div>
+        </div>
+        <div class="intro-footer">
+          <div id="intro-dots" class="intro-dots"></div>
+          <button id="btn-skip-intro" class="btn secondary small">SKIP INTRO →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STORY CUTSCENE MODAL (Wife revelation, Companion sacrifices, Final boss 2nd chance) -->
+    <div id="screen-cutscene" class="overlay-screen hidden cutscene-overlay">
+      <div class="cutscene-card">
+        <div id="cs-kicker" class="wave-complete-kicker">STORY MOMENT</div>
+        <div id="cs-visual" class="cs-visual">
+          <div id="cs-left-dot" class="cs-char father"></div>
+          <div id="cs-right-dot" class="cs-char ramon"></div>
+        </div>
+        <div id="cs-speaker" class="intro-speaker">RAMON</div>
+        <blockquote id="cs-line" class="cutscene-line">...</blockquote>
+        <div class="modal-actions">
+          <button id="btn-cs-next" class="btn primary">NEXT</button>
+          <button id="btn-cs-skip" class="btn secondary small">SKIP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE ILLUSTRATED CITY JOURNEY MAP MODAL -->
+    <div id="screen-journey-map" class="overlay-screen hidden">
+      <div class="modal-card xwide">
+        <div class="wave-complete-kicker">CITY PLANNING &amp; EVACUATION MAP • SCROLL TO ZOOM • DRAG TO PAN</div>
+        <h2>COMPLETE CITY JOURNEY MAP</h2>
+        <div class="map-legend">
+          <span><i class="leg-dot start"></i> Station (01)</span>
+          <span><i class="leg-dot done"></i> Completed</span>
+          <span><i class="leg-dot current"></i> Current</span>
+          <span><i class="leg-dot boss"></i> Boss Area</span>
+          <span><i class="leg-dot locked"></i> Undiscovered</span>
+          <span><i class="leg-dot son"></i> Son (50)</span>
+        </div>
+        <div class="map-canvas-wrap">
+          <canvas id="journeyMapCanvas" width="840" height="400"></canvas>
+          <div id="map-tooltip" class="map-tooltip hidden"></div>
+        </div>
+        <div class="map-toolbar">
+          <div id="journey-map-summary" class="muted-text">Stage 01 / 50 — 0 completed</div>
+          <div class="map-zoom-btns">
+            <button id="btn-map-zoom-in" class="btn secondary small">+</button>
+            <button id="btn-map-zoom-out" class="btn secondary small">−</button>
+            <button id="btn-map-reset" class="btn secondary small">RESET VIEW</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-journey-map" class="btn primary">CLOSE MAP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- INSTRUCTIONS MODAL -->
+    <div id="screen-instructions" class="overlay-screen hidden">
+      <div class="modal-card wide">
+        <h2>HOW TO SURVIVE</h2>
+        <div class="instructions-grid">
+          <div class="inst-block">
+            <h3>CONTROLS &amp; INVENTORY</h3>
+            <ul>
+              <li><strong>W A S D</strong> — Move through corridors</li>
+              <li><strong>Mouse</strong> — Aim weapon &amp; shield direction</li>
+              <li><strong>Left Click</strong> — Fire weapon (blocked by walls)</li>
+              <li><strong>Q</strong> (or click HUD) — Use 1 stored Shield (5s)</li>
+              <li><strong>E</strong> (or click HUD) — Use 1 stored Crusher barrage</li>
+              <li><strong>M</strong> — City Map &nbsp;|&nbsp; <strong>Esc / P</strong> — Pause</li>
+            </ul>
+          </div>
+          <div class="inst-block">
+            <h3>ENEMIES &amp; COMPANIONS</h3>
+            <ul>
+              <li><span class="dot green"></span> <strong>Green</strong> — Slow zombie (1 hit)</li>
+              <li><span class="dot blue"></span> <strong>Blue</strong> — Armoured (2 hits, faster)</li>
+              <li><span class="dot orange"></span> <strong>Orange</strong> — Shielded (2 shield + 1 HP)</li>
+              <li><span class="dot purple"></span> <strong>Purple</strong> — Ranged shooter (telegraphed shots, Stage 10+)</li>
+              <li><span class="dot red"></span> <strong>Red</strong> — Bosses (Stage 50 is a 2-phase fight!)</li>
+              <li><strong>Ramon</strong> (Stage 07) &amp; <strong>Elena</strong> (Stage 18) fight beside you—protect them!</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-instructions" class="btn primary">BACK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MULTI-CHANNEL AUDIO MIXER MODAL -->
+    <div id="screen-audio" class="overlay-screen hidden">
+      <div class="modal-card">
+        <h2>AUDIO MIXER</h2>
+        <div class="audio-controls">
+          <label class="control-row">
+            <span>All Audio</span>
+            <button id="btn-mute-toggle" class="btn small">UNMUTED</button>
+          </label>
+          <label class="control-row">
+            <span>Master</span>
+            <input id="slider-volume" type="range" min="0" max="100" value="75" />
+            <span id="volume-label" class="vol-pct">75%</span>
+          </label>
+          <label class="control-row">
+            <span>Music</span>
+            <input id="slider-music" type="range" min="0" max="100" value="55" />
+            <span id="music-label" class="vol-pct">55%</span>
+          </label>
+          <label class="control-row">
+            <span>Ambient</span>
+            <input id="slider-ambient" type="range" min="0" max="100" value="45" />
+            <span id="ambient-label" class="vol-pct">45%</span>
+          </label>
+          <label class="control-row">
+            <span>Weapons / SFX</span>
+            <input id="slider-sfx" type="range" min="0" max="100" value="80" />
+            <span id="sfx-label" class="vol-pct">80%</span>
+          </label>
+          <label class="control-row">
+            <span>Dialogue</span>
+            <input id="slider-dialogue" type="range" min="0" max="100" value="70" />
+            <span id="dialogue-label" class="vol-pct">70%</span>
+          </label>
+          <label class="control-row">
+            <span>UI Feedback</span>
+            <input id="slider-ui" type="range" min="0" max="100" value="65" />
+            <span id="ui-label" class="vol-pct">65%</span>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-test-sound" class="btn secondary">TEST SOUND</button>
+          <button id="btn-close-audio" class="btn primary">DONE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE SCREEN -->
+    <div id="screen-pause" class="overlay-screen hidden">
+      <div class="modal-card">
+        <h2>JOURNEY PAUSED</h2>
+        <p id="pause-info" class="muted-text">Stage 01 / 50</p>
+        <div class="audio-controls compact">
+          <label class="control-row">
+            <span>Audio</span>
+            <button id="btn-pause-mute" class="btn small">UNMUTED</button>
+          </label>
+          <label class="control-row">
+            <span>Master</span>
+            <input id="slider-pause-volume" type="range" min="0" max="100" value="75" />
+          </label>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-resume" class="btn primary">RESUME</button>
+          <button id="btn-pause-map" class="btn secondary">VIEW CITY MAP</button>
+          <button id="btn-restart-pause" class="btn secondary">RESTART FROM STAGE 01</button>
+          <button id="btn-quit-menu" class="btn danger">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STAGE COMPLETE / STORY NOTE + CLUE SCREEN -->
+    <div id="screen-stage-complete" class="overlay-screen hidden">
+      <div class="modal-card wide center-text">
+        <div class="wave-complete-kicker">LOCATION CLEARED • CLUE DISCOVERED</div>
+        <h2 id="sc-title">STAGE 01 COMPLETED</h2>
+        <div id="sc-next-dest" class="next-dest-pill">NEXT: Railway Parking Area</div>
+
+        <blockquote id="sc-story-note" class="diary-note">
+          "I thought the station would be the hardest part."
+        </blockquote>
+
+        <div id="sc-clue-box" class="clue-box">
+          <span class="clue-tag" id="sc-clue-title">CLUE</span>
+          <span id="sc-clue-text">Evacuation buses staged behind the parking area.</span>
+        </div>
+
+        <div class="wc-stats">
+          <div class="stat-box">
+            <span class="stat-label">ZOMBIES DEFEATED</span>
+            <span id="sc-kills" class="stat-val">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">HEALTH</span>
+            <span id="sc-hp" class="stat-val">15 / 15</span>
+          </div>
+          <div class="stat-box highlight">
+            <span class="stat-label">AMMO &amp; INVENTORY</span>
+            <span id="sc-inv" class="stat-val">30 • 🛡 0 • ✦ 0</span>
+          </div>
+        </div>
+
+        <div id="sc-milestone-box" class="milestone-box hidden">
+          <div class="milestone-title">TERRITORY MILESTONE — CHOOSE AN UPGRADE</div>
+          <div id="sc-upgrade-choices" class="upgrade-choices"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-sc-map" class="btn secondary">CITY MAP</button>
+          <button id="btn-next-stage" class="btn primary">CONTINUE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMOTIONAL GAME OVER / SECOND CHANCE SCREEN -->
+    <div id="screen-gameover" class="overlay-screen hidden">
+      <div class="modal-card">
+        <div class="gameover-kicker">THE PROMISE</div>
+        <h2 class="gameover-title">FALLEN IN THE DARK</h2>
+        <blockquote class="diary-note compact-note">
+          "I failed you, son. I promised I would come for you, but I couldn't make it. I wish I could have one more chance."
+        </blockquote>
+        <p id="go-second-chance" class="second-chance-line">
+          I've been given another chance. This time, I'll make it count.
+        </p>
+        <p id="go-stage-text" class="story-line">Run Summary: Stage 01 of 50</p>
+        <p id="go-kills-text" class="muted-text">Total Zombies Eliminated: 0</p>
+        <div class="modal-actions">
+          <button id="btn-restart-go" class="btn primary">START AGAIN</button>
+          <button id="btn-menu-go" class="btn secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VICTORY / REUNION SCREEN -->
+    <div id="screen-victory" class="overlay-screen hidden">
+      <div class="victory-card">
+        <canvas id="victoryCanvas" width="600" height="260"></canvas>
+        <div class="victory-kicker">STAGE 50 CLEARED • NORTH SHELTER GATE</div>
+        <h1 class="victory-title">YOU MADE IT HOME.</h1>
+        <p class="victory-text">Some promises are worth fighting for.</p>
+        <div id="victory-memorial" class="memorial-box"></div>
+        <div id="victory-stats" class="muted-text"></div>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="btn primary">PLAY AGAIN</button>
+          <button id="btn-victory-menu" class="btn secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts in dependency order -->
+  <script src="src/audio.js"></script>
+  <script src="src/save.js"></script>
+  <script src="src/story.js"></script>
+  <script src="src/maps.js"></script>
+  <script src="src/environments.js"></script>
+  <script src="src/weapons.js"></script>
+  <script src="src/player.js"></script>
+  <script src="src/companions.js"></script>
+  <script src="src/enemies.js"></script>
+  <script src="src/bosses.js"></script>
+  <script src="src/waves.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>

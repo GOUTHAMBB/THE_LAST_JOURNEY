@@ -1,0 +1,477 @@
+window.TLJ = window.TLJ || {};
+
+TLJ.Maps = (function () {
+  // Fixed logical world dimensions so every stage map has consistent rigid geometry
+  // regardless of browser window aspect ratio.
+  const WORLD_W = 1280;
+  const WORLD_H = 720;
+  const CELL = 80;
+  const COLS = WORLD_W / CELL; // 16
+  const ROWS = WORLD_H / CELL; // 9
+
+  // Deterministic PRNG (Mulberry32) so every stage 1..50 has a unique, repeatable layout
+  function createRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function cellCenter(c, r) {
+    return {
+      x: c * CELL + CELL / 2,
+      y: r * CELL + CELL / 2,
+    };
+  }
+
+  function worldToCell(x, y) {
+    return {
+      c: Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL))),
+      r: Math.max(0, Math.min(ROWS - 1, Math.floor(y / CELL))),
+    };
+  }
+
+  function bfsReachable(grid, start, goal) {
+    const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+    const q = [{ c: start.c, r: start.r }];
+    visited[start.r][start.c] = true;
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+    while (q.length > 0) {
+      const cur = q.shift();
+      if (cur.c === goal.c && cur.r === goal.r) return true;
+      for (let i = 0; i < 4; i++) {
+        const nc = cur.c + dirs[i][0];
+        const nr = cur.r + dirs[i][1];
+        if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS && !visited[nr][nc] && grid[nr][nc] === 0) {
+          visited[nr][nc] = true;
+          q.push({ c: nc, r: nr });
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Generates a unique, guaranteed-solvable rigid-wall map for a given stage (1..50).
+   * Returns grid (0 = floor, 1 = wall), wall rectangles, start/exit cells & coords,
+   * and decorative dead-end / combat zone info.
+   */
+  function generateStageMap(stage) {
+    const rng = createRng(stage * 2654435761 + 1013904223);
+    const tier = Math.floor((stage - 1) / 5); // 0..9
+
+    // 1 = wall, 0 = floor
+    const grid = Array.from({ length: ROWS }, (_, r) =>
+      Array.from({ length: COLS }, (_, c) => {
+        if (r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1) return 1;
+        return 0;
+      })
+    );
+
+    // Choose varied START and EXIT positions on opposite-ish interior sides
+    const variant = stage % 4;
+    let startCell, exitCell;
+    if (variant === 1) {
+      startCell = { c: 1, r: 1 + Math.floor(rng() * (ROWS - 2)) };
+      exitCell = { c: COLS - 2, r: 1 + Math.floor(rng() * (ROWS - 2)) };
+    } else if (variant === 2) {
+      startCell = { c: 1 + Math.floor(rng() * 3), r: ROWS - 2 };
+      exitCell = { c: COLS - 2 - Math.floor(rng() * 3), r: 1 };
+    } else if (variant === 3) {
+      startCell = { c: COLS - 2, r: 1 + Math.floor(rng() * (ROWS - 2)) };
+      exitCell = { c: 1, r: 1 + Math.floor(rng() * (ROWS - 2)) };
+    } else {
+      startCell = { c: 1 + Math.floor(rng() * 3), r: 1 };
+      exitCell = { c: COLS - 2 - Math.floor(rng() * 3), r: ROWS - 2 };
+    }
+
+    // Build interior maze/cover walls first (progressive density across stages)
+    // Special open arena for Stage 50 final boss while still having tactical cover pillars
+    if (stage === 50) {
+      startCell = { c: 1, r: Math.floor(ROWS / 2) };
+      exitCell = { c: COLS - 2, r: Math.floor(ROWS / 2) };
+      const pillars = [
+        [4, 2], [4, 6],
+        [7, 1], [7, 7],
+        [10, 2], [10, 6],
+      ];
+      pillars.forEach(([c, r]) => { grid[r][c] = 1; });
+    } else {
+      // Fill interior with a structured wall density based on stage
+      const baseWallProb = Math.min(0.42, 0.24 + tier * 0.018);
+      for (let r = 1; r < ROWS - 1; r++) {
+        for (let c = 1; c < COLS - 1; c++) {
+          if (rng() < baseWallProb) {
+            grid[r][c] = 1;
+          }
+        }
+      }
+
+      // Add a vertical/horizontal divider rib on selected stages to force real corridor navigation
+      if (stage % 2 === 0) {
+        const divC = 4 + Math.floor(rng() * (COLS - 8));
+        const gapR1 = 1 + Math.floor(rng() * (ROWS - 2));
+        const gapR2 = 1 + Math.floor(rng() * (ROWS - 2));
+        for (let r = 1; r < ROWS - 1; r++) {
+          if (r !== gapR1 && r !== gapR2) grid[r][divC] = 1;
+        }
+      }
+      if (stage >= 4 && stage % 3 === 0) {
+        const divR = 2 + Math.floor(rng() * (ROWS - 4));
+        const gapC = 2 + Math.floor(rng() * (COLS - 4));
+        for (let c = 1; c < COLS - 1; c++) {
+          if (c !== gapC && c !== gapC + 1) grid[divR][c] = 1;
+        }
+      }
+
+      // Always clear an open combat pocket near the center on major boss stages (10,20,30,40)
+      if (stage % 10 === 0) {
+        const midC = Math.floor(COLS / 2);
+        const midR = Math.floor(ROWS / 2);
+        for (let r = midR - 1; r <= midR + 1; r++) {
+          for (let c = midC - 2; c <= midC + 2; c++) {
+            if (r > 0 && r < ROWS - 1 && c > 0 && c < COLS - 1) grid[r][c] = 0;
+          }
+        }
+      }
+
+      // Guarantee clear space around start and exit
+      grid[startCell.r][startCell.c] = 0;
+      grid[exitCell.r][exitCell.c] = 0;
+      // Open one neighbor next to each for breathing room
+      const carveNeighbor = (cell) => {
+        const opts = [
+          [1, 0], [-1, 0], [0, 1], [0, -1],
+        ].filter(([dc, dr]) => {
+          const nc = cell.c + dc;
+          const nr = cell.r + dr;
+          return nc > 0 && nc < COLS - 1 && nr > 0 && nr < ROWS - 1;
+        });
+        if (opts.length > 0) {
+          const [dc, dr] = opts[Math.floor(rng() * opts.length)];
+          grid[cell.r + dr][cell.c + dc] = 0;
+        }
+      };
+      carveNeighbor(startCell);
+      carveNeighbor(exitCell);
+
+      // Carve a guaranteed meandering path from startCell to exitCell
+      let curC = startCell.c;
+      let curR = startCell.r;
+      const waypoints = [
+        {
+          c: 2 + Math.floor(rng() * (COLS - 4)),
+          r: 1 + Math.floor(rng() * (ROWS - 2)),
+        },
+        exitCell,
+      ];
+      waypoints.forEach((wp) => {
+        while (curC !== wp.c || curR !== wp.r) {
+          grid[curR][curC] = 0;
+          const moveHoriz =
+            curC !== wp.c && (curR === wp.r || rng() < 0.55);
+          if (moveHoriz) {
+            curC += wp.c > curC ? 1 : -1;
+          } else {
+            curR += wp.r > curR ? 1 : -1;
+          }
+        }
+        grid[curR][curC] = 0;
+      });
+
+      // Double-check connectivity; if somehow blocked, carve straight L-corridor
+      if (!bfsReachable(grid, startCell, exitCell)) {
+        let c = startCell.c;
+        let r = startCell.r;
+        while (c !== exitCell.c) {
+          grid[r][c] = 0;
+          c += exitCell.c > c ? 1 : -1;
+        }
+        while (r !== exitCell.r) {
+          grid[r][c] = 0;
+          r += exitCell.r > r ? 1 : -1;
+        }
+        grid[exitCell.r][exitCell.c] = 0;
+      }
+    }
+
+    // Build wall rectangles list (for fast rendering & collision checks)
+    const walls = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c] === 1) {
+          walls.push({
+            x: c * CELL,
+            y: r * CELL,
+            w: CELL,
+            h: CELL,
+            c,
+            r,
+            isBorder: r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1,
+            seed: rng(),
+          });
+        }
+      }
+    }
+
+    // Precompute all reachable floor cells from START so pickups & zombies never spawn trapped
+    const reachable = [];
+    const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+    const q = [{ c: startCell.c, r: startCell.r, dist: 0 }];
+    visited[startCell.r][startCell.c] = true;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (q.length > 0) {
+      const cur = q.shift();
+      reachable.push(cur);
+      for (let i = 0; i < 4; i++) {
+        const nc = cur.c + dirs[i][0];
+        const nr = cur.r + dirs[i][1];
+        if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS && !visited[nr][nc] && grid[nr][nc] === 0) {
+          visited[nr][nc] = true;
+          q.push({ c: nc, r: nr, dist: cur.dist + 1 });
+        }
+      }
+    }
+
+    const start = cellCenter(startCell.c, startCell.r);
+    const exit = cellCenter(exitCell.c, exitCell.r);
+
+    // Compact signature string to verify uniqueness across all 50 stages
+    const signature = grid.map((row) => row.join("")).join("|");
+
+    return {
+      stage,
+      grid,
+      walls,
+      startCell,
+      exitCell,
+      start,
+      exit,
+      reachable,
+      signature,
+      rng,
+      isSolvable: bfsReachable(grid, startCell, exitCell),
+    };
+  }
+
+  /**
+   * Resolves circle vs AABB wall collisions cleanly so neither player nor zombies
+   * can clip through walls or get stuck in corners.
+   */
+  function resolveCircleWalls(entity, radius, map) {
+    if (!map) return;
+    const walls = map.walls;
+    // Two passes handle corner intersections solidly at all speeds
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < walls.length; i++) {
+        const w = walls[i];
+        const closestX = Math.max(w.x, Math.min(entity.x, w.x + w.w));
+        const closestY = Math.max(w.y, Math.min(entity.y, w.y + w.h));
+        const dx = entity.x - closestX;
+        const dy = entity.y - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(distSq);
+          if (dist > 0.0001) {
+            const overlap = radius - dist;
+            entity.x += (dx / dist) * overlap;
+            entity.y += (dy / dist) * overlap;
+          } else {
+            // Inside wall fallback: push out along smallest penetration axis
+            const left = entity.x - w.x;
+            const right = w.x + w.w - entity.x;
+            const top = entity.y - w.y;
+            const bottom = w.y + w.h - entity.y;
+            const minPen = Math.min(left, right, top, bottom);
+            if (minPen === left) entity.x = w.x - radius;
+            else if (minPen === right) entity.x = w.x + w.w + radius;
+            else if (minPen === top) entity.y = w.y - radius;
+            else entity.y = w.y + w.h + radius;
+          }
+        }
+      }
+    }
+
+    // World outer safety clamp
+    entity.x = Math.max(CELL + radius, Math.min(WORLD_W - CELL - radius, entity.x));
+    entity.y = Math.max(CELL + radius, Math.min(WORLD_H - CELL - radius, entity.y));
+  }
+
+  function pointInWall(x, y, map) {
+    if (!map) return false;
+    const c = Math.floor(x / CELL);
+    const r = Math.floor(y / CELL);
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return true;
+    return map.grid[r][c] === 1;
+  }
+
+  function hasLineOfSight(x1, y1, x2, y2, map) {
+    if (!map) return true;
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(2, Math.ceil(dist / 16));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const sx = x1 + (x2 - x1) * t;
+      const sy = y1 + (y2 - y1) * t;
+      if (pointInWall(sx, sy, map)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Builds a BFS distance field from the target cell (player) across floor cells
+   * so zombies smoothly navigate around rigid walls.
+   */
+  function buildFlowField(targetX, targetY, map) {
+    const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(9999));
+    const tc = worldToCell(targetX, targetY);
+    if (map.grid[tc.r][tc.c] === 1) return dist;
+
+    dist[tc.r][tc.c] = 0;
+    const q = [{ c: tc.c, r: tc.r }];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (q.length > 0) {
+      const cur = q.shift();
+      const d = dist[cur.r][cur.c];
+      for (let i = 0; i < 4; i++) {
+        const nc = cur.c + dirs[i][0];
+        const nr = cur.r + dirs[i][1];
+        if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS && map.grid[nr][nc] === 0 && dist[nr][nc] > d + 1) {
+          dist[nr][nc] = d + 1;
+          q.push({ c: nc, r: nr });
+        }
+      }
+    }
+    return dist;
+  }
+
+  function getFlowDirection(x, y, flowField, map) {
+    const cur = worldToCell(x, y);
+    const curDist = flowField[cur.r][cur.c];
+    if (curDist === 0 || curDist >= 9999) return null;
+
+    let bestC = cur.c;
+    let bestR = cur.r;
+    let bestDist = curDist;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let i = 0; i < 4; i++) {
+      const nc = cur.c + dirs[i][0];
+      const nr = cur.r + dirs[i][1];
+      if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS && map.grid[nr][nc] === 0) {
+        if (flowField[nr][nc] < bestDist) {
+          bestDist = flowField[nr][nc];
+          bestC = nc;
+          bestR = nr;
+        }
+      }
+    }
+    if (bestC === cur.c && bestR === cur.r) return null;
+    const target = cellCenter(bestC, bestR);
+    const dx = target.x - x;
+    const dy = target.y - y;
+    const len = Math.hypot(dx, dy) || 1;
+    return { x: dx / len, y: dy / len };
+  }
+
+  function renderWallsAndMarkers(ctx, map, env, time, exitLocked) {
+    // Render rigid walls with distinct visual contrast from decorative floor lines
+    const wallFill = env.wallFill || "#1f2937";
+    const wallBorder = env.wallBorder || "#64748b";
+    const tier = Math.floor((map.stage - 1) / 5);
+
+    for (let i = 0; i < map.walls.length; i++) {
+      const w = map.walls[i];
+      ctx.fillStyle = w.isBorder ? env.wallOuter || wallFill : wallFill;
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+
+      // Clean rigid wall edge
+      ctx.strokeStyle = wallBorder;
+      ctx.lineWidth = w.isBorder ? 2 : 1.5;
+      ctx.strokeRect(w.x + 0.75, w.y + 0.75, w.w - 1.5, w.h - 1.5);
+
+      // Subtle inner damage / texture cracks increasing with territory tier
+      if (!w.isBorder && tier >= 2 && w.seed > 0.45) {
+        ctx.strokeStyle = env.wallCrack || "rgba(255,255,255,0.08)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(w.x + 14 + w.seed * 18, w.y + 12);
+        ctx.lineTo(w.x + 28 + w.seed * 20, w.y + 38);
+        ctx.lineTo(w.x + 22 + w.seed * 26, w.y + 62);
+        ctx.stroke();
+      }
+    }
+
+    // START Marker
+    ctx.save();
+    ctx.translate(map.start.x, map.start.y);
+    ctx.strokeStyle = env.isLight ? "rgba(15, 23, 42, 0.35)" : "rgba(148, 163, 184, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = env.isLight ? "rgba(15, 23, 42, 0.6)" : "rgba(203, 213, 225, 0.7)";
+    ctx.font = "700 9px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("START", 0, 34);
+    ctx.restore();
+
+    // EXIT Marker (highlighted glowing beacon; amber/red locked on Stage 50 until final boss dies)
+    ctx.save();
+    ctx.translate(map.exit.x, map.exit.y);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
+    const exitColor = exitLocked ? "#ef4444" : map.stage === 50 ? "#f472b6" : "#34d399";
+    const glow = exitLocked ? "rgba(239, 68, 68, 0.32)" : map.stage === 50 ? "rgba(244, 114, 182, 0.42)" : "rgba(52, 211, 153, 0.38)";
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26 + pulse * 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = exitColor;
+    ctx.lineWidth = 2.6;
+    ctx.shadowColor = exitColor;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Arrow or lock icon inside EXIT
+    ctx.fillStyle = exitColor;
+    ctx.font = "800 10px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(exitLocked ? "LOCKED" : map.stage === 50 ? "SON" : "EXIT", 0, 0);
+    ctx.restore();
+  }
+
+  return {
+    WORLD_W,
+    WORLD_H,
+    CELL,
+    COLS,
+    ROWS,
+    createRng,
+    cellCenter,
+    worldToCell,
+    generateStageMap,
+    resolveCircleWalls,
+    pointInWall,
+    hasLineOfSight,
+    buildFlowField,
+    getFlowDirection,
+    renderWallsAndMarkers,
+  };
+})();
