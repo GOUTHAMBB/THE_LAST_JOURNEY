@@ -14,6 +14,8 @@ TLJ.Player = (function () {
       this.radius = 13;
       this.baseSpeed = 235;
       this.angle = 0;
+      this.isMoving = false;
+      this.animTime = 0;
 
       // Balanced Survival Health: starts at 15/15, max 20 via rare collectibles only
       this.hp = 15;
@@ -181,6 +183,10 @@ TLJ.Player = (function () {
         const speed = this.baseSpeed * this.speedMult;
         this.x += dx * speed * dt;
         this.y += dy * speed * dt;
+        this.isMoving = true;
+        this.animTime += dt;
+      } else {
+        this.isMoving = false;
       }
 
       if (map && TLJ.Maps) {
@@ -274,7 +280,11 @@ TLJ.Player = (function () {
       }
     }
 
-    render(ctx, env, stage) {
+    render(ctx, env, stage, time = 0) {
+      if (TLJ.Art) {
+        TLJ.Art.drawFather(ctx, this, env, stage, time);
+        return;
+      }
       const tier = Math.floor((Math.max(1, stage) - 1) / 5);
       ctx.save();
       ctx.translate(this.x, this.y);

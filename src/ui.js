@@ -32,7 +32,7 @@ TLJ.UI = (function () {
   function init(callbacks) {
     const ids = [
       "hud", "hud-stage", "hud-env", "hud-loc-name", "hud-dest-name",
-      "hud-stage-progress", "hud-enemies-left", "hud-toast",
+      "hud-stage-progress", "hud-enemies-left", "hud-exit-status", "hud-toast",
       "boss-hud", "boss-hud-name", "boss-hud-phase", "boss-hp-bar",
       "companion-hud",
       "journey-fill", "journey-father-dot", "journey-dist",
@@ -213,7 +213,7 @@ TLJ.UI = (function () {
   function updateHUD(player, stageManager, enemies, companions) {
     const stage = stageManager.currentStage;
     const env = TLJ.Environments.getForStage(stage);
-    const remaining = stageManager.getRemainingCount(enemies);
+    const remaining = enemies.filter((e) => !e.dead).length;
 
     els["hud-stage"].textContent = `STAGE ${pad2(stage)} / 50`;
     els["hud-env"].textContent = env.name;
@@ -222,10 +222,13 @@ TLJ.UI = (function () {
 
     const pct = Math.round(((stage - 1) / 50) * 100);
     els["hud-stage-progress"].style.width = `${pct}%`;
-    els["hud-enemies-left"].textContent =
-      stage === 50 && stageManager.isBossAlive(enemies)
-        ? `DEFEAT BOSS (${remaining})`
-        : `${remaining} ENEMIES`;
+    els["hud-enemies-left"].textContent = `${remaining} REMAINING`;
+    if (els["hud-exit-status"]) {
+      const unlocked = remaining === 0;
+      els["hud-exit-status"].textContent = unlocked ? "EXIT: UNLOCKED" : "EXIT: LOCKED";
+      els["hud-exit-status"].classList.toggle("unlocked", unlocked);
+      els["hud-exit-status"].classList.toggle("locked", !unlocked);
+    }
 
     // Boss HP bar
     const boss = enemies.find((e) => e.isBoss && !e.dead);

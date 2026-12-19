@@ -38,6 +38,10 @@ TLJ.Game = (function () {
   let introSeen = false;
   let wifeRevealSeen = false;
   let finalBossUnlockToastShown = false;
+  let exitUnlockedOnce = false;
+  let exitUnlockAnim = 0; // 0 = locked, 0..1 = unlocking transition
+  let shakeTime = 0;
+  let shakeIntensity = 0;
   let ramonSacrificedThisFight = false;
   let elenaSacrificedThisFight = false;
   let revivalUsedThisRun = false;
@@ -101,6 +105,7 @@ TLJ.Game = (function () {
   function loadStage(stage) {
     currentMap = TLJ.Maps.generateStageMap(stage);
     weaponSystem.reset();
+    if (TLJ.Enemies.resetEffects) TLJ.Enemies.resetEffects();
     enemyProjectiles.length = 0;
 
     player.x = currentMap.start.x;
@@ -116,6 +121,10 @@ TLJ.Game = (function () {
     flowField = TLJ.Maps.buildFlowField(player.x, player.y, currentMap);
     flowTimer = 0.18;
     finalBossUnlockToastShown = false;
+    exitUnlockedOnce = false;
+    exitUnlockAnim = 0;
+    shakeTime = 0;
+    shakeIntensity = 0;
     ramonSacrificedThisFight = false;
     elenaSacrificedThisFight = false;
 
@@ -249,7 +258,16 @@ TLJ.Game = (function () {
   }
 
   function isExitLocked() {
-    return stageManager.currentStage === 50 && stageManager.isBossAlive(enemies);
+    // Exit remains locked while ANY living enemy exists in the current stage
+    for (let i = 0; i < enemies.length; i++) {
+      if (!enemies[i].dead) return true;
+    }
+    return false;
+  }
+
+  function triggerShake(intensity = 5, duration = 0.18) {
+    shakeIntensity = Math.max(shakeIntensity, intensity);
+    shakeTime = Math.max(shakeTime, duration);
   }
 
   function playStoryCutscene(opts) {
@@ -520,11 +538,15 @@ TLJ.Game = (function () {
 
     weaponSystem.update(dt, WORLD_W, WORLD_H, enemies, currentMap);
 
+    const hpBeforeUpdate = player.hp;
     const kills = TLJ.Enemies.updateEnemies(
       dt, enemies, player, weaponSystem, WORLD_W, WORLD_H, currentMap, flowField,
       companions, enemyProjectiles,
       (msg) => TLJ.UI.showToast(msg, 3000)
     );
+    if (player.hp < hpBeforeUpdate) {
+      triggerShake(player.lastDamageHeavy ? 8 : 4, player.lastDamageHeavy ? 0.26 : 0.14);
+    }
     if (kills > 0) {
       stageManager.killsInStage += kills;
       stageManager.totalKills += kills;
@@ -533,10 +555,28 @@ TLJ.Game = (function () {
     checkFinalBossStoryEvents();
     if (state !== "PLAYING") return;
 
-    if (stage === 50 && !finalBossUnlockToastShown && !stageManager.isBossAlive(enemies)) {
-      finalBossUnlockToastShown = true;
-      TLJ.Audio.exitOpen();
-      TLJ.UI.showToast("FINAL GATE OPENED — REACH YOUR SON!", 3600);
+    // Enemy-elimination-based exit unlock check
+    if (!isExitLocked()) {
+      if (!exitUnlockedOnce) {
+        exitUnlockedOnce = true;
+        exitUnlockAnim = 0.01;
+        TLJ.Audio.exitOpen();
+        weaponSystem.spawnImpact(currentMap.exit.x, currentMap.exit.y, "#4ade80", 22);
+        triggerShake(4, 0.16);
+        if (stage === 50) {
+          finalBossUnlockToastShown = true;
+          TLJ.UI.showToast("ALL ENEMIES ELIMINATED – EXIT UNLOCKED", 3800);
+        } else {
+          TLJ.UI.showToast("ALL ENEMIES ELIMINATED – EXIT UNLOCKED", 3200);
+        }
+      } else if (exitUnlockAnim < 1) {
+        exitUnlockAnim = Math.min(1, exitUnlockAnim + dt * 1.8);
+      }
+    }
+
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+      if (shakeTime === 0) shakeIntensity = 0;
     }
 
     updatePickups();
@@ -566,8 +606,11 @@ TLJ.Game = (function () {
     ctx.fillStyle = "#07090d";
     ctx.fillRect(0, 0, viewW, viewH);
 
+    const sx = shakeTime > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
+    const sy = shakeTime > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
+
     ctx.save();
-    ctx.translate(offsetX, offsetY);
+    ctx.translate(offsetX + sx, offsetY + sy);
     ctx.scale(scale, scale);
 
     const stage = state === "MENU" || state === "INTRO" ? 1 : stageManager.currentStage;
@@ -576,12 +619,12 @@ TLJ.Game = (function () {
     TLJ.Environments.render(ctx, WORLD_W, WORLD_H, stage, elapsedTime);
 
     if (currentMap && (state === "PLAYING" || state === "PAUSED" || state === "STAGE_COMPLETE" || state === "CUTSCENE")) {
-      TLJ.Maps.renderWallsAndMarkers(ctx, currentMap, env, elapsedTime, isExitLocked());
+      TLJ.Maps.renderWallsAndMarkers(ctx, currentMap, env, elapsedTime, isExitLocked(), exitUnlockAnim);
       stageManager.renderPickups(ctx, pickups, elapsedTime);
       weaponSystem.render(ctx);
-      companions.render(ctx);
-      TLJ.Enemies.renderEnemies(ctx, enemies, enemyProjectiles);
-      player.render(ctx, env, stage);
+      companions.render(ctx, elapsedTime);
+      TLJ.Enemies.renderEnemies(ctx, enemies, enemyProjectiles, elapsedTime);
+      player.render(ctx, env, stage, elapsedTime);
 
       if (state === "PLAYING" && !journeyMapOpen) {
         weaponSystem.renderCursor(ctx, mouse.x, mouse.y, stage, isMouseDown, player.shieldActive, env);

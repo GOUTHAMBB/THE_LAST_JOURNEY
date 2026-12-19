@@ -131,6 +131,29 @@ html, body {
   white-space: nowrap;
 }
 
+.exit-status-pill {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  border: 1px solid;
+}
+
+.exit-status-pill.locked {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.exit-status-pill.unlocked {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(74, 222, 128, 0.65);
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.25);
+}
+
 .hud-top-right {
   display: flex;
   align-items: center;

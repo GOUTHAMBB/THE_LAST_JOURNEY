@@ -233,6 +233,19 @@ TLJ.Environments = (function () {
       ctx.fill();
     }
 
+    // Subtle drifting fog wisps for hand-drawn atmosphere
+    ctx.save();
+    const fogAlpha = env.isLight ? 0.08 : 0.05;
+    ctx.fillStyle = env.isLight ? `rgba(255,255,255,${fogAlpha})` : `rgba(148,163,184,${fogAlpha})`;
+    for (let f = 0; f < 3; f++) {
+      const fx = ((time * (14 + f * 6) + f * 420) % (width + 320)) - 160;
+      const fy = height * (0.25 + f * 0.26);
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 170, 48, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
     // Territory subtle lighting vignette (grows deeper in later territories)
     const tier = Math.floor((Math.max(1, stage) - 1) / 5);
     if (tier >= 4) {

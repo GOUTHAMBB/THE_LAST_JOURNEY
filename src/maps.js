@@ -248,10 +248,34 @@ TLJ.Maps = (function () {
     // Compact signature string to verify uniqueness across all 50 stages
     const signature = grid.map((row) => row.join("")).join("|");
 
+    // Non-colliding hand-drawn environmental decorations (tucked into floor corners away from START/EXIT)
+    const propKinds =
+      tier <= 1 ? ["tree", "car", "crate", "rubble"] :
+      tier <= 3 ? ["crate", "car", "rubble"] :
+      tier <= 5 ? ["rubble", "crate"] :
+      ["crate", "car", "rubble"];
+    const props = [];
+    const propCount = 6 + (stage % 4);
+    for (let pIdx = 0; pIdx < propCount && reachable.length > 0; pIdx++) {
+      const cell = reachable[Math.floor(rng() * reachable.length)];
+      if (
+        (cell.c === startCell.c && cell.r === startCell.r) ||
+        (cell.c === exitCell.c && cell.r === exitCell.r)
+      ) continue;
+      const pt = cellCenter(cell.c, cell.r);
+      props.push({
+        x: pt.x + (rng() > 0.5 ? 24 : -24),
+        y: pt.y + (rng() > 0.5 ? 24 : -24),
+        rot: rng() * Math.PI * 2,
+        kind: propKinds[Math.floor(rng() * propKinds.length)],
+      });
+    }
+
     return {
       stage,
       grid,
       walls,
+      props,
       startCell,
       exitCell,
       start,
@@ -383,31 +407,26 @@ TLJ.Maps = (function () {
     return { x: dx / len, y: dy / len };
   }
 
-  function renderWallsAndMarkers(ctx, map, env, time, exitLocked) {
-    // Render rigid walls with distinct visual contrast from decorative floor lines
-    const wallFill = env.wallFill || "#1f2937";
-    const wallBorder = env.wallBorder || "#64748b";
+  function renderWallsAndMarkers(ctx, map, env, time, exitLocked, exitUnlockAnim = 0) {
     const tier = Math.floor((map.stage - 1) / 5);
+
+    // Decorative hand-drawn props on floor (non-colliding)
+    if (TLJ.Art && map.props) {
+      for (let i = 0; i < map.props.length; i++) {
+        TLJ.Art.drawProp(ctx, map.props[i]);
+      }
+    }
 
     for (let i = 0; i < map.walls.length; i++) {
       const w = map.walls[i];
-      ctx.fillStyle = w.isBorder ? env.wallOuter || wallFill : wallFill;
-      ctx.fillRect(w.x, w.y, w.w, w.h);
-
-      // Clean rigid wall edge
-      ctx.strokeStyle = wallBorder;
-      ctx.lineWidth = w.isBorder ? 2 : 1.5;
-      ctx.strokeRect(w.x + 0.75, w.y + 0.75, w.w - 1.5, w.h - 1.5);
-
-      // Subtle inner damage / texture cracks increasing with territory tier
-      if (!w.isBorder && tier >= 2 && w.seed > 0.45) {
-        ctx.strokeStyle = env.wallCrack || "rgba(255,255,255,0.08)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(w.x + 14 + w.seed * 18, w.y + 12);
-        ctx.lineTo(w.x + 28 + w.seed * 20, w.y + 38);
-        ctx.lineTo(w.x + 22 + w.seed * 26, w.y + 62);
-        ctx.stroke();
+      if (TLJ.Art) {
+        TLJ.Art.drawWall(ctx, w, env, tier);
+      } else {
+        ctx.fillStyle = w.isBorder ? env.wallOuter || env.wallFill : env.wallFill;
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.strokeStyle = env.wallBorder || "#64748b";
+        ctx.lineWidth = w.isBorder ? 2 : 1.5;
+        ctx.strokeRect(w.x + 0.75, w.y + 0.75, w.w - 1.5, w.h - 1.5);
       }
     }
 
@@ -421,40 +440,16 @@ TLJ.Maps = (function () {
     ctx.arc(0, 0, 24, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = env.isLight ? "rgba(15, 23, 42, 0.6)" : "rgba(203, 213, 225, 0.7)";
+    ctx.fillStyle = env.isLight ? "rgba(15, 23, 42, 0.65)" : "rgba(203, 213, 225, 0.75)";
     ctx.font = "700 9px -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("START", 0, 34);
     ctx.restore();
 
-    // EXIT Marker (highlighted glowing beacon; amber/red locked on Stage 50 until final boss dies)
-    ctx.save();
-    ctx.translate(map.exit.x, map.exit.y);
-    const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
-    const exitColor = exitLocked ? "#ef4444" : map.stage === 50 ? "#f472b6" : "#34d399";
-    const glow = exitLocked ? "rgba(239, 68, 68, 0.32)" : map.stage === 50 ? "rgba(244, 114, 182, 0.42)" : "rgba(52, 211, 153, 0.38)";
-
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, 26 + pulse * 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = exitColor;
-    ctx.lineWidth = 2.6;
-    ctx.shadowColor = exitColor;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Arrow or lock icon inside EXIT
-    ctx.fillStyle = exitColor;
-    ctx.font = "800 10px -apple-system, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(exitLocked ? "LOCKED" : map.stage === 50 ? "SON" : "EXIT", 0, 0);
-    ctx.restore();
+    // EXIT Gate (hand-drawn locked vs unlocked state)
+    if (TLJ.Art) {
+      TLJ.Art.drawExit(ctx, map.exit, map.stage, time, exitLocked, exitUnlockAnim);
+    }
   }
 
   return {

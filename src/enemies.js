@@ -2,6 +2,11 @@ window.TLJ = window.TLJ || {};
 
 TLJ.Enemies = (function () {
   let nextEnemyId = 1;
+  const deathAnims = [];
+
+  function resetEffects() {
+    deathAnims.length = 0;
+  }
 
   function createEnemy(type, x, y, stage, bossConfig = null) {
     const speedScale = 1 + Math.min(0.65, (stage - 1) * 0.012);
@@ -150,6 +155,7 @@ TLJ.Enemies = (function () {
   }
 
   function damageEnemy(enemy, amount) {
+    if (enemy.dead) return false;
     enemy.hitFlash = 0.14;
     // Taking damage immediately alerts dormant zombies!
     enemy.state = "alert";
@@ -301,8 +307,13 @@ TLJ.Enemies = (function () {
       }
 
       const speedMult = e.aoeWarning ? 0.25 : e.phase === 2 ? 1.28 : 1.0;
-      e.x += (moveX + sepX) * e.speed * speedMult * dt;
-      e.y += (moveY + sepY) * e.speed * speedMult * dt;
+      const vx = (moveX + sepX) * e.speed * speedMult;
+      const vy = (moveY + sepY) * e.speed * speedMult;
+      e.x += vx * dt;
+      e.y += vy * dt;
+      e.animTime = (e.animTime || 0) + dt;
+      if (e.telegraphTimer > 0) e.angle = e.telegraphAngle;
+      else if (Math.hypot(vx, vy) > 4) e.angle = Math.atan2(vy, vx);
 
       if (map && TLJ.Maps) {
         TLJ.Maps.resolveCircleWalls(e, e.radius, map);
@@ -420,15 +431,37 @@ TLJ.Enemies = (function () {
       if (consumed) bullets.splice(bi, 1);
     }
 
-    // Remove dead enemies
+    // Update death collapse animations & remove dead enemies
+    for (let i = deathAnims.length - 1; i >= 0; i--) {
+      deathAnims[i].life -= dt;
+      if (deathAnims[i].life <= 0) deathAnims.splice(i, 1);
+    }
     for (let i = enemies.length - 1; i >= 0; i--) {
-      if (enemies[i].dead) enemies.splice(i, 1);
+      if (enemies[i].dead) {
+        const d = enemies[i];
+        deathAnims.push({
+          x: d.x,
+          y: d.y,
+          radius: d.radius,
+          color: d.color,
+          angle: d.angle || 0,
+          life: 0.35,
+          maxLife: 0.35,
+        });
+        enemies.splice(i, 1);
+      }
     }
 
     return killsThisFrame;
   }
 
-  function renderEnemies(ctx, enemies, enemyProjectiles) {
+  function renderEnemies(ctx, enemies, enemyProjectiles, time = 0) {
+    if (TLJ.Art) {
+      for (let i = 0; i < deathAnims.length; i++) {
+        TLJ.Art.drawDeathEffect(ctx, deathAnims[i]);
+      }
+    }
+
     // Draw enemy projectiles first
     if (enemyProjectiles) {
       for (let i = 0; i < enemyProjectiles.length; i++) {
@@ -446,6 +479,10 @@ TLJ.Enemies = (function () {
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
+      if (TLJ.Art) {
+        TLJ.Art.drawZombie(ctx, e, time);
+        continue;
+      }
       ctx.save();
       ctx.translate(e.x, e.y);
 
@@ -537,5 +574,6 @@ TLJ.Enemies = (function () {
     damageEnemy,
     updateEnemies,
     renderEnemies,
+    resetEffects,
   };
 })();

@@ -257,6 +257,10 @@ TLJ.Companions = (function () {
         if (mLen > 0.01) {
           c.x += (moveX / mLen) * c.speed * dt;
           c.y += (moveY / mLen) * c.speed * dt;
+          c.isMoving = true;
+          c.animTime = (c.animTime || 0) + dt;
+        } else {
+          c.isMoving = false;
         }
 
         if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(c, c.radius, map);
@@ -316,10 +320,14 @@ TLJ.Companions = (function () {
       }
     }
 
-    render(ctx) {
+    render(ctx, time = 0) {
       const active = this.getActive();
       for (let i = 0; i < active.length; i++) {
         const c = active[i];
+        if (TLJ.Art) {
+          TLJ.Art.drawCompanion(ctx, c, time);
+          continue;
+        }
         ctx.save();
         ctx.translate(c.x, c.y);
 
