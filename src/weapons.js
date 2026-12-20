@@ -139,6 +139,20 @@ TLJ.Weapons = (function () {
               hitWall = true;
               break;
             }
+            // Also block bullets against solid environmental props (trees, vans/cars, crates, rocks)
+            if (map.props) {
+              for (let pi = 0; pi < map.props.length; pi++) {
+                const p = map.props[pi];
+                if (!p.solid || !p.colRadius) continue;
+                if (Math.hypot(sx - p.x, sy - p.y) <= p.colRadius) {
+                  this.spawnImpact(sx, sy, b.color, b.isCrusher ? 6 : 4);
+                  TLJ.Audio.impact();
+                  hitWall = true;
+                  break;
+                }
+              }
+              if (hitWall) break;
+            }
           }
         }
 

@@ -371,7 +371,16 @@ TLJ.UI = (function () {
     const clue = TLJ.Story.getClueInfo(stage);
     els["sc-title"].textContent = `STAGE ${pad2(stage)} — ${TLJ.Story.getStageName(stage).toUpperCase()}`;
     els["sc-next-dest"].textContent = `NEXT: ${TLJ.Story.getNextDestinationName(stage)}`;
-    els["sc-story-note"].textContent = `"${TLJ.Story.getNoteForStage(stage)}"`;
+    let note = TLJ.Story.getNoteForStage(stage);
+    const comps = TLJ.Game && TLJ.Game.getCompanions ? TLJ.Game.getCompanions() : null;
+    if (comps) {
+      if (comps.ramon && comps.ramon.joined && !comps.ramon.alive && /Ramon/i.test(note)) {
+        note = "The path feels quieter without Ramon. Carrying what he left behind, you push onward toward your son.";
+      } else if (comps.elena && comps.elena.joined && !comps.elena.alive && /Elena/i.test(note)) {
+        note = "You tighten your grip on Elena's bandages. She gave everything so you could keep going.";
+      }
+    }
+    els["sc-story-note"].textContent = `"${note}"`;
     els["sc-clue-title"].textContent = clue.title.toUpperCase();
     els["sc-clue-text"].textContent = clue.text;
     els["sc-kills"].textContent = killsInStage;

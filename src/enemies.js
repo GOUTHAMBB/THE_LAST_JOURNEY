@@ -218,11 +218,21 @@ TLJ.Enemies = (function () {
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.attackCooldown > 0) e.attackCooldown -= dt;
 
-      // Drive dramatic zombie -> boss transformation before boss activates
+      // Drive dramatic zombie -> boss transformation ONLY after >= 50% of stage zombies are hunted
       if (e.isBoss && e.transformState !== "active") {
+        if (!e.stageInitialCount) {
+          e.stageInitialCount = Math.max(2, enemies.length);
+        }
         e.animTime = (e.animTime || 0) + dt;
-        const ready = TLJ.Bosses.updateTransformation(dt, e, weaponSystem, onBossTransformed);
-        if (!ready) continue;
+        const huntedHalf = enemies.length <= Math.max(1, Math.ceil(e.stageInitialCount * 0.5));
+        const dToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
+        if (e.transformState === "zombie" && !huntedHalf && dToPlayer > 95) {
+          // Remain disguised as a normal green zombie until 50% are hunted
+          e.transformTimer = Math.max(0.8, e.transformTimer);
+        } else {
+          const ready = TLJ.Bosses.updateTransformation(dt, e, weaponSystem, onBossTransformed);
+          if (!ready) continue;
+        }
       }
 
       const dx = player.x - e.x;
@@ -252,6 +262,31 @@ TLJ.Enemies = (function () {
           e.x += (targetX - e.x) * dt * 1.2;
           e.y += (targetY - e.y) * dt * 1.2;
           if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(e, e.radius, map);
+
+      // Boss stuck recovery: if blocked/not moving for >0.55s, turn around & steer away cleanly
+      if (e.isBoss && e.transformState === "active" && e.state === "alert") {
+        if (e.unstuckTimer && e.unstuckTimer > 0) {
+          e.unstuckTimer -= dt;
+          e.x += Math.cos(e.unstuckAngle) * e.speed * 1.15 * dt;
+          e.y += Math.sin(e.unstuckAngle) * e.speed * 1.15 * dt;
+          if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(e, e.radius, map);
+        } else {
+          if (typeof e.stuckCheckX !== "number") {
+            e.stuckCheckX = e.x; e.stuckCheckY = e.y; e.stuckTimer = 0;
+          }
+          if (Math.hypot(e.x - e.stuckCheckX, e.y - e.stuckCheckY) < 4) {
+            e.stuckTimer = (e.stuckTimer || 0) + dt;
+            if (e.stuckTimer >= 0.55) {
+              // Pick a perpendicular/reverse turn direction away from the obstacle
+              e.unstuckAngle = Math.atan2(player.y - e.y, player.x - e.x) + (Math.random() > 0.5 ? Math.PI * 0.72 : -Math.PI * 0.72);
+              e.unstuckTimer = 0.65;
+              e.stuckTimer = 0;
+            }
+          } else {
+            e.stuckCheckX = e.x; e.stuckCheckY = e.y; e.stuckTimer = 0;
+          }
+        }
+      }
           continue;
         }
       } else if (!e.isBoss) {
@@ -364,6 +399,31 @@ TLJ.Enemies = (function () {
           e.x -= moveX * 26;
           e.y -= moveY * 26;
           if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(e, e.radius, map);
+
+      // Boss stuck recovery: if blocked/not moving for >0.55s, turn around & steer away cleanly
+      if (e.isBoss && e.transformState === "active" && e.state === "alert") {
+        if (e.unstuckTimer && e.unstuckTimer > 0) {
+          e.unstuckTimer -= dt;
+          e.x += Math.cos(e.unstuckAngle) * e.speed * 1.15 * dt;
+          e.y += Math.sin(e.unstuckAngle) * e.speed * 1.15 * dt;
+          if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(e, e.radius, map);
+        } else {
+          if (typeof e.stuckCheckX !== "number") {
+            e.stuckCheckX = e.x; e.stuckCheckY = e.y; e.stuckTimer = 0;
+          }
+          if (Math.hypot(e.x - e.stuckCheckX, e.y - e.stuckCheckY) < 4) {
+            e.stuckTimer = (e.stuckTimer || 0) + dt;
+            if (e.stuckTimer >= 0.55) {
+              // Pick a perpendicular/reverse turn direction away from the obstacle
+              e.unstuckAngle = Math.atan2(player.y - e.y, player.x - e.x) + (Math.random() > 0.5 ? Math.PI * 0.72 : -Math.PI * 0.72);
+              e.unstuckTimer = 0.65;
+              e.stuckTimer = 0;
+            }
+          } else {
+            e.stuckCheckX = e.x; e.stuckCheckY = e.y; e.stuckTimer = 0;
+          }
+        }
+      }
           e.attackCooldown = 0.6;
           weaponSystem.spawnImpact(
             player.x + Math.cos(player.angle) * (player.radius + 14),

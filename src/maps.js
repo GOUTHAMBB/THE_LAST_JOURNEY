@@ -158,8 +158,8 @@ TLJ.Maps = (function () {
           grid[r][11] = 0;
         }
       }
-      // Tier 1 (Stages 6-10, Residential): Keep central road (row 4) clear of houses
-      if (tier === 1) {
+      // Tier 1 & Tier 2 (Residential / Commercial City Streets): Keep central road (row 4) clear of buildings
+      if (tier === 1 || tier === 2) {
         for (let c = 1; c < COLS - 1; c++) {
           grid[4][c] = 0;
         }
