@@ -649,15 +649,8 @@ TLJ.Art = (function () {
     ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
   }
 
-  // Preload all building & prop sprites
+  // Preload active prop sprites
   (function preloadSprites() {
-    const seen = new Set();
-    TERRITORY_BUILDING_SPRITES.forEach((list) => {
-      list.forEach((name) => {
-        const path = "buildings/" + name + ".webp";
-        if (!seen.has(path)) { seen.add(path); loadSprite(path); }
-      });
-    });
     ["oak-autumn", "pine-summer", "handcart", "truck", "bus", "rubble", "streetlamp"].forEach((name) => {
       loadSprite("props/" + name + ".webp");
     });

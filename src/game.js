@@ -653,7 +653,25 @@ TLJ.Game = (function () {
     fireBuffered = false;
     player.update(
       dt, keys, mouse, wantsFire, WORLD_W, WORLD_H, weaponSystem, env, stage, currentMap,
-      () => TLJ.UI.showToast("OUT OF AMMO! FIND AN AMMO BOX", 1400)
+      () => {
+        const hasAmmoOnMap = pickups.some((pk) => !pk.collected && pk.type === "ammo");
+        if (!hasAmmoOnMap && currentMap && currentMap.reachable && currentMap.reachable.length > 0) {
+          const cell = currentMap.reachable[Math.floor(Math.random() * currentMap.reachable.length)];
+          const pt = TLJ.Maps.cellCenter(cell.c, cell.r);
+          pickups.push({
+            id: `ammo_drop_${Date.now()}`,
+            type: "ammo",
+            amount: 12,
+            x: pt.x,
+            y: pt.y,
+            radius: 12,
+            collected: false,
+          });
+          TLJ.UI.showToast("OUT OF AMMO — EMERGENCY AMMO CRATE DROPPED (+12)!", 2400);
+        } else {
+          TLJ.UI.showToast("OUT OF AMMO! GRAB THE YELLOW AMMO BOX", 1400);
+        }
+      }
     );
 
     // Subtle surface-aware footstep SFX while moving

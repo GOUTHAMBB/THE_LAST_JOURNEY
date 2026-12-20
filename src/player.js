@@ -26,7 +26,7 @@ TLJ.Player = (function () {
       this.damagePulse = 0; // screen-edge red flash timer (0..1)
 
       // Ammunition system: starts with 30 bullets (~1.6x early-stage budget)
-      this.ammo = 30;
+      this.ammo = 50;
       this.emptyClickCooldown = 0;
 
       // Weapon
@@ -61,7 +61,7 @@ TLJ.Player = (function () {
       if (!save) return;
       this.shields = Math.max(0, save.shields || 0);
       this.crushers = Math.max(0, save.crushers || 0);
-      this.ammo = typeof save.ammo === "number" ? Math.max(0, save.ammo) : 30;
+      this.ammo = typeof save.ammo === "number" ? Math.max(0, save.ammo) : 50;
       this.maxHp = Math.max(15, Math.min(MAX_HP_CAP, save.maxHp || 15));
       this.hp = Math.max(1, Math.min(this.maxHp, save.hp || this.maxHp));
       if (save.upgrades) {

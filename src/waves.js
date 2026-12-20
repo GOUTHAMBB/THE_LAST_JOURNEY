@@ -71,12 +71,13 @@ TLJ.Waves = (function () {
       return TLJ.Maps.cellCenter(cell.c, cell.r);
     };
 
-    // Ammunition box (uncommon; guaranteed on early stages 1-2 & boss stages)
-    const ammoAmount = Math.min(16, 8 + Math.floor((stage - 1) / 6));
-    if ((stage <= 2 || stage % 5 === 0 || rng() < 0.65) && candidates.length > 0) {
+    // Ammunition boxes (scaled 12 -> 26 bullets; guaranteed on every stage, 2 boxes on boss stages)
+    const ammoAmount = Math.min(26, 12 + Math.floor((stage - 1) / 3) * 2);
+    const ammoBoxes = stage % 5 === 0 ? 2 : 1;
+    for (let b = 0; b < ammoBoxes && candidates.length > 0; b++) {
       const pt = pickCell();
       pickups.push({
-        id: `ammo_${stage}`,
+        id: `ammo_${stage}_${b}`,
         type: "ammo",
         amount: ammoAmount,
         x: pt.x,

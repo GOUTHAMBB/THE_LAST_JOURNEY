@@ -24,8 +24,5 @@ All building and environmental prop `.webp` sprites in `assets/buildings/` and `
 - **Licence:** [CC0 1.0 Universal](http://creativecommons.org/publicdomain/zero/1.0/)
 - **Attribution Required:** None (credited here for transparency)
 
-### Copied Building Sprites (`assets/buildings/`)
-`bakery-1.webp`, `bank-1.webp`, `barn-1.webp`, `boiler-1.webp`, `brickworks-1.webp`, `bus_depot-1.webp`, `carpark-1.webp`, `city_flats_a-1.webp`, `city_homes_a-1.webp`, `city_offices_b-1.webp`, `city_shops_b-1.webp`, `clinic-1.webp`, `cold_store-1.webp`, `community_centre-1.webp`, `cottage-1.webp`, `fire_station-1.webp`, `homes-1.webp`, `library-1.webp`, `market-1.webp`, `pantry-1.webp`, `police-1.webp`, `repair_shop-1.webp`, `salvage_yard-1.webp`, `school-1.webp`, `sewage_plant-1.webp`, `shared_house-1.webp`, `water_tower-1.webp`, `waterworks-1.webp`.
-
 ### Copied Prop Sprites (`assets/props/`)
 `bus.webp`, `handcart.webp`, `oak-autumn.webp`, `pine-summer.webp`, `rubble.webp`, `streetlamp.webp`, `truck.webp`.
