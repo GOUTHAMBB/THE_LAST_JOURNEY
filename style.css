@@ -85,9 +85,107 @@ html, body {
   border-color: rgba(252, 165, 165, 0.75);
 }
 
+/* Mobile Portrait Lock Overlay (hidden on desktop and landscape) */
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #070a10;
+  color: #f1f5f9;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+.rotate-card {
+  max-width: 300px;
+}
+.rotate-icon {
+  font-size: 52px;
+  margin-bottom: 12px;
+  color: #38bdf8;
+}
+.rotate-card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.rotate-card p {
+  margin: 0;
+  font-size: 14px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+.mobile-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.mobile-ability-row {
+  display: flex;
+  gap: 8px;
+}
+.m-ability {
+  width: 66px;
+  height: 36px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0 8px;
+}
+.m-shield {
+  background: rgba(22, 163, 74, 0.72);
+  border-color: rgba(134, 239, 172, 0.78);
+}
+.m-crusher {
+  background: rgba(147, 51, 234, 0.72);
+  border-color: rgba(216, 180, 254, 0.78);
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .rotate-overlay {
+    display: flex;
+  }
+}
+
 @media (pointer: coarse), (max-width: 900px) {
   .mobile-controls {
     display: flex;
+  }
+  /* Mobile-only HUD declutter: hide bulky panels, keep only Pause + minimal HP/Ammo bars */
+  .hud-top-left,
+  .journey-tracker,
+  .hud-bottom-right,
+  #btn-hud-map {
+    display: none !important;
+  }
+  .hud-top {
+    justify-content: flex-end;
+  }
+  .hud-bottom-left {
+    position: fixed;
+    top: 8px;
+    left: 10px;
+    bottom: auto;
+    min-width: 140px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgba(8, 12, 18, 0.58);
+  }
+  .hud-bottom-left .health-label,
+  .hud-bottom-left .ammo-row span:first-child {
+    display: none;
+  }
+  .hud-bottom-left .health-bar-bg {
+    height: 7px;
+    margin: 0 0 3px;
+  }
+  .hud-bottom-left .ammo-row {
+    font-size: 10px;
+    margin: 0;
   }
 }
 

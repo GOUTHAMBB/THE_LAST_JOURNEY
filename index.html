@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>THE LAST JOURNEY — 50-Stage Survival Story</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <div id="game-container">
@@ -119,8 +119,21 @@
           <button type="button" class="m-btn d-right" data-key="KeyD">►</button>
         </div>
         <div class="mobile-actions">
+          <div class="mobile-ability-row">
+            <button type="button" id="m-btn-shield" class="m-btn m-ability m-shield" onclick="var b=document.getElementById('ability-shield'); if(b) b.click();">SHIELD</button>
+            <button type="button" id="m-btn-crusher" class="m-btn m-ability m-crusher" onclick="var b=document.getElementById('ability-crusher'); if(b) b.click();">CRUSHER</button>
+          </div>
           <button type="button" id="m-btn-fire" class="m-btn m-fire">FIRE</button>
         </div>
+      </div>
+    </div>
+
+    <!-- MOBILE PORTRAIT LOCK OVERLAY (shown only on mobile portrait orientation) -->
+    <div id="rotate-overlay" class="rotate-overlay">
+      <div class="rotate-card">
+        <div class="rotate-icon">↻</div>
+        <h2>Rotate Your Device</h2>
+        <p>Please turn your phone horizontally (landscape mode) to play <strong>THE LAST JOURNEY</strong>.</p>
       </div>
     </div>
 
