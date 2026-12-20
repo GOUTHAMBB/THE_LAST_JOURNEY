@@ -247,10 +247,39 @@ html, body {
 
 /* ================= COMPACT MOBILE LANDSCAPE MAIN MENU (844x390 / 800x360) ================= */
 @media (max-height: 500px) and (orientation: landscape) {
-  .overlay-screen {
+  #screen-menu.overlay-screen {
     padding: 8px 16px !important;
     align-items: center !important;
     overflow: hidden !important;
+  }
+  .overlay-screen:not(#screen-menu) {
+    padding: 10px 14px !important;
+    align-items: flex-start !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .stage-complete-card,
+  .cutscene-card,
+  .modal-card,
+  .victory-card {
+    padding: 14px 18px !important;
+    margin: auto !important;
+    max-width: 680px !important;
+  }
+  .stage-complete-card h2 {
+    font-size: 18px !important;
+    margin-bottom: 6px !important;
+  }
+  .stage-complete-card .sc-note,
+  .stage-complete-card .sc-clue {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+    padding: 8px 10px !important;
+    margin-bottom: 8px !important;
+  }
+  .stage-complete-card .btn {
+    padding: 9px 16px !important;
+    font-size: 12px !important;
   }
   .menu-card {
     max-width: 720px !important;
