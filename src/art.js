@@ -315,17 +315,48 @@ TLJ.Art = (function () {
 
   // ================= 3. HAND-DRAWN ZOMBIES & BOSSES =================
   function drawZombie(ctx, e, time) {
-    // 1. Boss initial phase: appear as a regular green zombie for ~2.2s before transforming!
+    // 1. Boss initial phase: appear as an injured fleeing HUMAN with a blood trail!
     if (e.isBoss && e.transformState === "zombie") {
-      const normalProxy = {
-        ...e,
-        isBoss: false,
-        type: "green",
-        color: "#22c55e",
-        radius: 11,
-        state: "idle",
-      };
-      drawZombie(ctx, normalProxy, time);
+      ctx.save();
+      // Subtle blood droplets trailing behind as the injured human flees
+      if (e.bloodTrail && e.bloodTrail.length) {
+        for (let b = 0; b < e.bloodTrail.length; b++) {
+          const drop = e.bloodTrail[b];
+          const alpha = Math.max(0.12, drop.life / 4.5) * 0.65;
+          ctx.fillStyle = `rgba(153, 27, 27, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(drop.x, drop.y, drop.r || 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.translate(e.x, e.y);
+      drawShadow(ctx, 13, 9, 4);
+      ctx.rotate(e.angle || 0);
+      // Human torso (weathered civilian jacket + dark red bloodstain)
+      ctx.fillStyle = "#64748b";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8.5, 11.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(185, 28, 28, 0.8)";
+      ctx.beginPath();
+      ctx.arc(-2, 4, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Human head & dark hair
+      ctx.fillStyle = "#e8be9e";
+      ctx.beginPath();
+      ctx.arc(1.5, 0, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#1f2937";
+      ctx.beginPath();
+      ctx.arc(-0.5, 0, 6.2, Math.PI * 0.55, Math.PI * 1.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
       return;
     }
 

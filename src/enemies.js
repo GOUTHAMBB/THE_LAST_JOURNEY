@@ -227,8 +227,31 @@ TLJ.Enemies = (function () {
         const huntedHalf = enemies.length <= Math.max(1, Math.ceil(e.stageInitialCount * 0.5));
         const dToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
         if (e.transformState === "zombie" && !huntedHalf && dToPlayer > 95) {
-          // Remain disguised as a normal green zombie until 50% are hunted
+          // Disguised injured human flees from hero, leaves a subtle blood trail, never attacks
           e.transformTimer = Math.max(0.8, e.transformTimer);
+          const fdx = e.x - player.x;
+          const fdy = e.y - player.y;
+          const fd = Math.hypot(fdx, fdy) || 1;
+          if (fd < 340) {
+            e.angle = Math.atan2(fdy, fdx);
+            e.x += (fdx / fd) * 68 * dt;
+            e.y += (fdy / fd) * 68 * dt;
+            if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(e, 11, map);
+          }
+          // Update blood trail droplets
+          if (!e.bloodTrail) e.bloodTrail = [];
+          if (!e.bloodDropTimer) e.bloodDropTimer = 0;
+          e.bloodDropTimer -= dt;
+          if (e.bloodDropTimer <= 0 && fd < 360) {
+            e.bloodDropTimer = 0.38;
+            e.bloodTrail.push({ x: e.x + (Math.random() - 0.5) * 6, y: e.y + (Math.random() - 0.5) * 6, r: 2 + Math.random() * 1.8, life: 4.5 });
+            if (e.bloodTrail.length > 20) e.bloodTrail.shift();
+          }
+          for (let bt = e.bloodTrail.length - 1; bt >= 0; bt--) {
+            e.bloodTrail[bt].life -= dt;
+            if (e.bloodTrail[bt].life <= 0) e.bloodTrail.splice(bt, 1);
+          }
+          continue;
         } else {
           const ready = TLJ.Bosses.updateTransformation(dt, e, weaponSystem, onBossTransformed);
           if (!ready) continue;

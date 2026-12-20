@@ -286,8 +286,9 @@ TLJ.Maps = (function () {
         (cell.c === exitCell.c && cell.r === exitCell.r)
       ) continue;
       const pt = cellCenter(cell.c, cell.r);
-      const px = pt.x + (rng() > 0.5 ? 22 : -22);
-      const py = pt.y + (rng() > 0.5 ? 22 : -22);
+      // Keep props centered inside the 80x80 floor cell so wide vans/trucks never overlap building edges
+      const px = pt.x + (rng() - 0.5) * 8;
+      const py = pt.y + (rng() - 0.5) * 8;
 
       // Keep clear of START, EXIT, and the slimmer Stage 1-5 railway track corridor
       if (Math.hypot(px - start.x, py - start.y) < 84) continue;

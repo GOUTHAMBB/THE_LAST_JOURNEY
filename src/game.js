@@ -370,7 +370,7 @@ TLJ.Game = (function () {
       TLJ.UI.setScreen(state, canvas);
     };
 
-    if (stage === 22 && !wifeRevealSeen) {
+    if (!wifeRevealSeen && companions.ramon.joined && !companions.ramon.alive) {
       wifeRevealSeen = true;
       TLJ.Audio.setMusic("mother_news");
       playStoryCutscene({

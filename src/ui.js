@@ -1253,7 +1253,7 @@ TLJ.UI = (function () {
         ctx.restore();
       }
 
-      drawSpeechBubble(ctx, 290, h - 126, 275, fX + 14, fY - 22 + crouchY, "FATHER", "Don't worry, son. I'll be there. I promise.", "#d97706");
+      drawSpeechBubble(ctx, 210, 44, 320, fX + 14, fY - 22 + crouchY, "FATHER", "Don't worry, son. I'll be there. I promise.", "#d97706");
 
       if (t > 2.3) {
         ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
