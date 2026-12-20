@@ -462,6 +462,7 @@ TLJ.Game = (function () {
 
   function setupInput() {
     window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", () => setTimeout(resize, 120));
 
     window.addEventListener("keydown", (e) => {
       keys[e.code] = true;
@@ -516,6 +517,57 @@ TLJ.Game = (function () {
       btn.addEventListener("pointercancel", release);
       btn.addEventListener("pointerleave", release);
     });
+
+    // Touch-drag aim-and-shoot on canvas (replaces dedicated mobile FIRE button)
+    let touchAimActive = false;
+    let touchAimId = null;
+    let touchAimAngle = 0;
+
+    const toWorld = (clientX, clientY) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - offsetX) / scale,
+        y: (clientY - rect.top - offsetY) / scale,
+      };
+    };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "touch" || state !== "PLAYING" || journeyMapOpen) return;
+      e.preventDefault();
+      TLJ.Audio.init();
+      const w = toWorld(e.clientX, e.clientY);
+      touchAimActive = true;
+      touchAimId = e.pointerId;
+      mouse.x = w.x;
+      mouse.y = w.y;
+      touchAimAngle = Math.atan2(w.y - player.y, w.x - player.x);
+      player.angle = touchAimAngle;
+      window.__tljTouchAim = { active: true, angle: touchAimAngle };
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!touchAimActive || e.pointerId !== touchAimId) return;
+      e.preventDefault();
+      const w = toWorld(e.clientX, e.clientY);
+      mouse.x = w.x;
+      mouse.y = w.y;
+      touchAimAngle = Math.atan2(w.y - player.y, w.x - player.x);
+      player.angle = touchAimAngle;
+      window.__tljTouchAim = { active: true, angle: touchAimAngle };
+    });
+
+    const releaseTouchAim = (e) => {
+      if (!touchAimActive || e.pointerId !== touchAimId) return;
+      e.preventDefault();
+      touchAimActive = false;
+      touchAimId = null;
+      window.__tljTouchAim = { active: false, angle: touchAimAngle };
+      // Fire exactly ONE bullet along the aimed trajectory on release
+      fireBuffered = true;
+      isMouseDown = false;
+    };
+    canvas.addEventListener("pointerup", releaseTouchAim);
+    canvas.addEventListener("pointercancel", releaseTouchAim);
 
     const fireBtn = document.getElementById("m-btn-fire");
     if (fireBtn) {
@@ -780,6 +832,30 @@ TLJ.Game = (function () {
       companions.render(ctx, elapsedTime);
       TLJ.Enemies.renderEnemies(ctx, enemies, enemyProjectiles, elapsedTime);
       player.render(ctx, env, stage, elapsedTime);
+
+      // Mobile touch-drag aiming trajectory line (disappears immediately on release/shot)
+      if (state === "PLAYING" && window.__tljTouchAim && window.__tljTouchAim.active) {
+        const ang = window.__tljTouchAim.angle;
+        const startX = player.x + Math.cos(ang) * 18;
+        const startY = player.y + Math.sin(ang) * 18;
+        const endX = player.x + Math.cos(ang) * 220;
+        const endY = player.y + Math.sin(ang) * 220;
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(endX, endY, 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (state === "PLAYING" && !journeyMapOpen) {
         weaponSystem.renderCursor(ctx, mouse.x, mouse.y, stage, isMouseDown, player.shieldActive, env);
