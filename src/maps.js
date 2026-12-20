@@ -147,6 +147,23 @@ TLJ.Maps = (function () {
       // Guarantee clear space around start and exit
       grid[startCell.r][startCell.c] = 0;
       grid[exitCell.r][exitCell.c] = 0;
+
+      // Tier 0 (Stages 1-5): Keep railway track corridor (row 4) AND connecting road (cols 10-11, rows 1-3) clear
+      if (tier === 0) {
+        for (let c = 1; c < COLS - 1; c++) {
+          grid[4][c] = 0;
+        }
+        for (let r = 1; r <= 3; r++) {
+          grid[r][10] = 0;
+          grid[r][11] = 0;
+        }
+      }
+      // Tier 1 (Stages 6-10, Residential): Keep central road (row 4) clear of houses
+      if (tier === 1) {
+        for (let c = 1; c < COLS - 1; c++) {
+          grid[4][c] = 0;
+        }
+      }
       // Open one neighbor next to each for breathing room
       const carveNeighbor = (cell) => {
         const opts = [
@@ -204,7 +221,8 @@ TLJ.Maps = (function () {
       }
     }
 
-    // Build wall rectangles list (for fast rendering & collision checks)
+    // Build wall rectangles list (with adjacency flags so adjacent walls merge into real buildings)
+    const isWall = (cc, rr) => cc >= 0 && cc < COLS && rr >= 0 && rr < ROWS && grid[rr][cc] === 1;
     const walls = [];
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
@@ -217,6 +235,10 @@ TLJ.Maps = (function () {
             c,
             r,
             isBorder: r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1,
+            adjN: isWall(c, r - 1),
+            adjS: isWall(c, r + 1),
+            adjW: isWall(c - 1, r),
+            adjE: isWall(c + 1, r),
             seed: rng(),
           });
         }
@@ -248,7 +270,7 @@ TLJ.Maps = (function () {
     // Compact signature string to verify uniqueness across all 50 stages
     const signature = grid.map((row) => row.join("")).join("|");
 
-    // Non-colliding hand-drawn environmental decorations (tucked into floor corners away from START/EXIT)
+    // Non-colliding hand-drawn environmental decorations with strict spacing & overlap checks
     const propKinds =
       tier <= 1 ? ["tree", "car", "crate", "rubble"] :
       tier <= 3 ? ["crate", "car", "rubble"] :
@@ -256,18 +278,46 @@ TLJ.Maps = (function () {
       ["crate", "car", "rubble"];
     const props = [];
     const propCount = 6 + (stage % 4);
-    for (let pIdx = 0; pIdx < propCount && reachable.length > 0; pIdx++) {
+    const maxAttempts = propCount * 6;
+    for (let attempt = 0; attempt < maxAttempts && props.length < propCount && reachable.length > 0; attempt++) {
       const cell = reachable[Math.floor(rng() * reachable.length)];
       if (
         (cell.c === startCell.c && cell.r === startCell.r) ||
         (cell.c === exitCell.c && cell.r === exitCell.r)
       ) continue;
       const pt = cellCenter(cell.c, cell.r);
+      const px = pt.x + (rng() > 0.5 ? 22 : -22);
+      const py = pt.y + (rng() > 0.5 ? 22 : -22);
+
+      // Keep clear of START, EXIT, and the slimmer Stage 1-5 railway track corridor
+      if (Math.hypot(px - start.x, py - start.y) < 84) continue;
+      if (Math.hypot(px - exit.x, py - exit.y) < 84) continue;
+      if (tier === 0 && py > 312 && py < 412) continue;
+
+      // Prevent overlapping any other placed prop
+      let overlaps = false;
+      for (let j = 0; j < props.length; j++) {
+        if (Math.hypot(px - props[j].x, py - props[j].y) < 62) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (overlaps) continue;
+
+      const kind = propKinds[Math.floor(rng() * propKinds.length)];
+      // Realistic solid collision footprints (trunk-only for trees, body for vehicles/crates/rocks)
+      const colRadius =
+        kind === "tree" ? 9 :
+        kind === "car" ? 18 :
+        kind === "crate" ? 12 : 10;
+
       props.push({
-        x: pt.x + (rng() > 0.5 ? 24 : -24),
-        y: pt.y + (rng() > 0.5 ? 24 : -24),
+        x: px,
+        y: py,
         rot: rng() * Math.PI * 2,
-        kind: propKinds[Math.floor(rng() * propKinds.length)],
+        kind,
+        solid: true,
+        colRadius,
       });
     }
 
@@ -321,6 +371,29 @@ TLJ.Maps = (function () {
             else if (minPen === right) entity.x = w.x + w.w + radius;
             else if (minPen === top) entity.y = w.y - radius;
             else entity.y = w.y + w.h + radius;
+          }
+        }
+      }
+
+      // Global solid prop collision (trees, vehicles, crates, rocks)
+      const props = map.props;
+      if (props) {
+        for (let i = 0; i < props.length; i++) {
+          const p = props[i];
+          if (!p.solid || !p.colRadius) continue;
+          const dx = entity.x - p.x;
+          const dy = entity.y - p.y;
+          const minDist = radius + p.colRadius;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq);
+            if (dist > 0.0001) {
+              const overlap = minDist - dist;
+              entity.x += (dx / dist) * overlap;
+              entity.y += (dy / dist) * overlap;
+            } else {
+              entity.x += minDist;
+            }
           }
         }
       }

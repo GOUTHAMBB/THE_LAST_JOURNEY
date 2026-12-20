@@ -206,11 +206,31 @@ TLJ.Art = (function () {
     ctx.translate(comp.x, comp.y);
     drawShadow(ctx, 13, 9, 4);
 
-    if (!isRamon && comp.healCooldown <= 0 && comp.hp > 2) {
-      ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
-      ctx.lineWidth = 1.6;
+    // Elena's green healing beam + floating "+1 HP" indicator
+    if (!isRamon && comp.healBeam && comp.healBeam.timer > 0) {
+      const a = Math.min(1, comp.healBeam.timer * 1.4);
+      ctx.save();
+      ctx.strokeStyle = `rgba(74, 222, 128, ${a * 0.85})`;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      ctx.arc(0, 0, comp.radius + 6, 0, Math.PI * 2);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(comp.healBeam.tx - comp.x, comp.healBeam.ty - comp.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(74, 222, 128, ${a})`;
+      ctx.font = "800 11px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(comp.healBeam.label || "+1 HP", comp.healBeam.tx - comp.x, comp.healBeam.ty - comp.y - 24 - (0.9 - comp.healBeam.timer) * 18);
+      ctx.restore();
+    }
+
+    if (!isRamon && comp.healCooldown <= 0 && comp.hp > 2) {
+      const p = 0.35 + Math.sin(time * 5) * 0.2;
+      ctx.strokeStyle = `rgba(74, 222, 128, ${p})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, comp.radius + 7 + Math.sin(time * 4) * 2, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -237,19 +257,31 @@ TLJ.Art = (function () {
     ctx.fill();
     ctx.stroke();
 
-    // Elena med-cross pack
+    // Elena med-cross pack & medical kit (NO weapon — dedicated healer!)
     if (!isRamon) {
       ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(-11, -4, 5, 8);
-      ctx.strokeRect(-11, -4, 5, 8);
+      ctx.fillRect(-12, -5, 6, 10);
+      ctx.strokeRect(-12, -5, 6, 10);
+      // Red cross emblem on medic pack
+      ctx.fillStyle = "#16a34a";
+      ctx.fillRect(-10, -3.5, 2, 7);
+      ctx.fillRect(-11.5, -1.5, 5, 3);
+      // Healing med-satchel held in front (no gun)
+      ctx.fillStyle = "#dcfce7";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(7, -4, 7, 8, 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Ramon's weapon (Combat Support)
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.roundRect(7, -2, 12, 4, 1.2);
+      ctx.fill();
+      ctx.stroke();
     }
-
-    // Weapon
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.roundRect(7, -2, isRamon ? 11 : 14, 4, 1.2);
-    ctx.fill();
-    ctx.stroke();
 
     // Head
     ctx.fillStyle = isRamon ? "#d49b72" : "#f0cab0";
@@ -283,6 +315,63 @@ TLJ.Art = (function () {
 
   // ================= 3. HAND-DRAWN ZOMBIES & BOSSES =================
   function drawZombie(ctx, e, time) {
+    // 1. Boss initial phase: appear as a regular green zombie for ~2.2s before transforming!
+    if (e.isBoss && e.transformState === "zombie") {
+      const normalProxy = {
+        ...e,
+        isBoss: false,
+        type: "green",
+        color: "#22c55e",
+        radius: 11,
+        state: "idle",
+      };
+      drawZombie(ctx, normalProxy, time);
+      return;
+    }
+
+    // 2. Boss dramatic transformation animation (~2.4s shaking, growing, dark vortex)
+    if (e.isBoss && e.transformState === "transforming") {
+      const p = e.transformProgress || 0;
+      const shakeX = (Math.random() - 0.5) * (4 + p * 8);
+      const shakeY = (Math.random() - 0.5) * (4 + p * 8);
+      const curR = 11 + (e.radius - 11) * p;
+      const theme = e.themeColor || "#ef4444";
+
+      ctx.save();
+      ctx.translate(e.x + shakeX, e.y + shakeY);
+
+      // Dark swirling transformation aura
+      ctx.fillStyle = `rgba(10, 8, 16, ${0.28 + p * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, curR + 18 + Math.sin(time * 22) * 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = theme;
+      ctx.lineWidth = 2.5 + p * 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, curR + 10 + Math.sin(time * 18) * 4, time * 4, time * 4 + Math.PI * 1.4);
+      ctx.stroke();
+
+      // Morphing body
+      ctx.globalAlpha = e.bossType === "phantom" ? 0.45 + 0.55 * Math.sin(time * 36) : 1;
+      ctx.fillStyle = p < 0.45 ? "#22c55e" : theme;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, curR, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "800 9px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TRANSFORMING...", 0, -curR - 14);
+      ctx.restore();
+      return;
+    }
+
+    // Phantom temporarily invisible while teleporting
+    if (e.isBoss && e.phantomHidden) return;
+
     const isAlert = e.state === "alert";
     const shamble = isAlert
       ? Math.sin((e.animTime || time) * 8.5 + e.id)
@@ -313,14 +402,16 @@ TLJ.Art = (function () {
 
     drawShadow(ctx, e.radius * 1.05, e.radius * 0.72, 4);
 
-    // Unmistakable crimson boss ring glow so bosses never blend into walls/HUD
+    // Unmistakable boss halo ring matching each boss's unique theme color
     if (e.isBoss) {
       const bp = 0.5 + 0.5 * Math.sin(time * 5);
-      ctx.strokeStyle = e.phase === 2 ? `rgba(251, 113, 133, ${0.55 + bp * 0.35})` : `rgba(239, 68, 68, ${0.45 + bp * 0.3})`;
+      ctx.strokeStyle = e.phase === 2 ? "#fb7185" : (e.themeColor || "#ef4444");
+      ctx.globalAlpha = 0.45 + bp * 0.35;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, 0, e.radius + 8 + bp * 4, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     ctx.save();
@@ -361,27 +452,41 @@ TLJ.Art = (function () {
     ctx.shadowBlur = 0;
     ctx.stroke();
 
-    // Type-specific hand-drawn details
+    // Type-specific distinct silhouettes & hand-drawn armor/equipment
     if (e.type === "blue") {
-      // Riot armour plates
+      // Armoured Enforcer: boxy riot shoulder pads + helmet visor strip
+      ctx.fillStyle = "#1d4ed8";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-e.radius * 0.55, -e.radius * 1.15, e.radius * 0.9, 6);
+      ctx.strokeRect(-e.radius * 0.55, -e.radius * 1.15, e.radius * 0.9, 6);
+      ctx.fillRect(-e.radius * 0.55, e.radius * 0.72, e.radius * 0.9, 6);
+      ctx.strokeRect(-e.radius * 0.55, e.radius * 0.72, e.radius * 0.9, 6);
       ctx.strokeStyle = e.hp > 1 ? "#93c5fd" : "rgba(147, 197, 253, 0.35)";
       ctx.lineWidth = e.hp > 1 ? 2.5 : 1.2;
       ctx.beginPath();
       ctx.arc(0, 0, e.radius * 0.98, -Math.PI * 0.65, Math.PI * 0.65);
       ctx.stroke();
-    } else if (e.type === "orange" && e.shield > 0) {
-      // Front-held riot shield segments
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 3.2;
-      if (e.shield >= 1) {
-        ctx.beginPath();
-        ctx.arc(2, 0, e.radius + 4, -0.75, 0);
-        ctx.stroke();
-      }
-      if (e.shield >= 2) {
-        ctx.beginPath();
-        ctx.arc(2, 0, e.radius + 4, 0, 0.75);
-        ctx.stroke();
+    } else if (e.type === "orange") {
+      // Shielded Hazmat: rear tank pack + front segmented riot shield
+      ctx.fillStyle = "#9a3412";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(-e.radius * 1.05, -e.radius * 0.55, 6, e.radius * 1.1);
+      ctx.strokeRect(-e.radius * 1.05, -e.radius * 0.55, 6, e.radius * 1.1);
+      if (e.shield > 0) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3.2;
+        if (e.shield >= 1) {
+          ctx.beginPath();
+          ctx.arc(2, 0, e.radius + 4, -0.75, 0);
+          ctx.stroke();
+        }
+        if (e.shield >= 2) {
+          ctx.beginPath();
+          ctx.arc(2, 0, e.radius + 4, 0, 0.75);
+          ctx.stroke();
+        }
       }
     } else if (e.type === "ranged") {
       // Hooded cowl & glowing mutagenic emitter
@@ -390,12 +495,44 @@ TLJ.Art = (function () {
       ctx.arc(e.radius * 0.72, e.radius * 0.38, 3.2, 0, Math.PI * 2);
       ctx.fill();
     } else if (e.isBoss) {
-      // Jagged boss shoulder spikes & glowing eyes
-      ctx.fillStyle = e.phase === 2 ? "#fb7185" : "#fecaca";
-      ctx.beginPath();
-      ctx.arc(e.radius * 0.36, -4, 2.5, 0, Math.PI * 2);
-      ctx.arc(e.radius * 0.36, 4, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+      const bt = e.bossType || "brute";
+      if (bt === "brute") {
+        // Massive armored shoulders & glowing amber eyes
+        ctx.fillStyle = "#57534e"; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+        ctx.fillRect(-e.radius * 0.45, -e.radius * 1.12, e.radius * 0.9, 9); ctx.strokeRect(-e.radius * 0.45, -e.radius * 1.12, e.radius * 0.9, 9);
+        ctx.fillRect(-e.radius * 0.45, e.radius * 0.85, e.radius * 0.9, 9); ctx.strokeRect(-e.radius * 0.45, e.radius * 0.85, e.radius * 0.9, 9);
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath(); ctx.arc(e.radius * 0.38, -5, 3, 0, Math.PI * 2); ctx.arc(e.radius * 0.38, 5, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (bt === "phantom") {
+        // Flickering eerie tendrils & violet slit eyes
+        ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, e.radius + 4, time * 2, time * 2 + Math.PI * 0.8); ctx.stroke();
+        ctx.fillStyle = "#e879f9";
+        ctx.fillRect(e.radius * 0.25, -6, 6, 2.5); ctx.fillRect(e.radius * 0.25, 3.5, 6, 2.5);
+      } else if (bt === "plague") {
+        // Glowing toxic pustules / growths
+        ctx.fillStyle = "#a3e635"; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+        [[-8,-10],[6,-12],[-10,8],[4,11],[-2,13]].forEach(([px, py]) => {
+          ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      } else if (bt === "stalker") {
+        // Razor-sharp claws & fierce eyes
+        ctx.strokeStyle = "#fecdd3"; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(e.radius * 0.8, -10); ctx.lineTo(e.radius + 13, -14);
+        ctx.moveTo(e.radius * 0.8, 10); ctx.lineTo(e.radius + 13, 14);
+        ctx.stroke();
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath(); ctx.arc(e.radius * 0.42, -4, 2.6, 0, Math.PI * 2); ctx.arc(e.radius * 0.42, 4, 2.6, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Harbinger: jagged crown mantle & burning eyes
+        ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius + 3, -Math.PI * 0.7, Math.PI * 0.7);
+        ctx.stroke();
+        ctx.fillStyle = e.phase === 2 ? "#fde047" : "#fecaca";
+        ctx.beginPath(); ctx.arc(e.radius * 0.36, -5, 3, 0, Math.PI * 2); ctx.arc(e.radius * 0.36, 5, 3, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     // Zombie head
@@ -477,115 +614,278 @@ TLJ.Art = (function () {
     ["#881337", "#334155", "#0f766e", "#1e3a8a", "#be123c", "#713f12"],
   ];
 
+  const TERRITORY_BUILDING_SPRITES = [
+    ["bus_depot-1", "carpark-1", "bakery-1", "community_centre-1"],
+    ["homes-1", "cottage-1", "shared_house-1", "bakery-1"],
+    ["market-1", "bank-1", "city_shops_b-1", "city_offices_b-1"],
+    ["salvage_yard-1", "repair_shop-1", "cold_store-1", "brickworks-1"],
+    ["clinic-1", "library-1", "school-1", "community_centre-1"],
+    ["sewage_plant-1", "boiler-1", "waterworks-1", "cold_store-1"],
+    ["police-1", "fire_station-1", "water_tower-1", "repair_shop-1"],
+    ["carpark-1", "salvage_yard-1", "brickworks-1", "bus_depot-1"],
+    ["barn-1", "cottage-1", "homes-1", "pantry-1"],
+    ["community_centre-1", "clinic-1", "water_tower-1", "city_flats_a-1"],
+  ];
+
+  const spriteCache = {};
+  function loadSprite(relPath) {
+    if (spriteCache[relPath]) return spriteCache[relPath];
+    const img = new Image();
+    img.src = "assets/" + relPath;
+    spriteCache[relPath] = img;
+    return img;
+  }
+
+  function isReady(img) {
+    return img && img.complete && img.naturalWidth > 0;
+  }
+
+  function drawAspectFit(ctx, img, cx, cy, maxW, maxH) {
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    const scale = Math.min(maxW / iw, maxH / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+  }
+
+  // Preload all building & prop sprites
+  (function preloadSprites() {
+    const seen = new Set();
+    TERRITORY_BUILDING_SPRITES.forEach((list) => {
+      list.forEach((name) => {
+        const path = "buildings/" + name + ".webp";
+        if (!seen.has(path)) { seen.add(path); loadSprite(path); }
+      });
+    });
+    ["oak-autumn", "pine-summer", "handcart", "truck", "bus", "rubble", "streetlamp"].forEach((name) => {
+      loadSprite("props/" + name + ".webp");
+    });
+  })();
+
   function drawWall(ctx, w, env, tier) {
-    // Soft cast shadow onto floor (creates grounded 2.5D depth)
-    if (!w.isBorder) {
-      ctx.fillStyle = "rgba(4, 7, 12, 0.3)";
-      ctx.fillRect(w.x + 7, w.y + 8, w.w, w.h);
-    }
+    const x = w.x;
+    const y = w.y;
+    const ww = w.w;
+    const wh = w.h;
+    const adjN = !!w.adjN;
+    const adjS = !!w.adjS;
+    const adjW = !!w.adjW;
+    const adjE = !!w.adjE;
 
-    const baseFill = w.isBorder ? env.wallOuter || env.wallFill : env.wallFill;
-    // Lower front wall face (gives raised rooftop/structure look instead of flat blocks)
-    ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
-    ctx.fillRect(w.x, w.y, w.w, w.h);
+    // 1. OUTER PERIMETER COMPOUND WALL (weathered stone/brick coping instead of black void)
+    if (w.isBorder) {
+      ctx.fillStyle = env.wallOuter || "#5c5349";
+      ctx.fillRect(x, y, ww + 0.6, wh + 0.6);
 
-    const roofH = w.isBorder ? w.h : w.h - 10;
-    ctx.fillStyle = baseFill;
-    ctx.fillRect(w.x, w.y, w.w, roofH);
-
-    // Subtle top highlight bevel
-    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
-    ctx.fillRect(w.x + 2, w.y + 2, w.w - 4, 8);
-
-    // Territory-specific hand-drawn structure details + labelled interior buildings
-    if (!w.isBorder) {
-      const tIdx = Math.max(0, Math.min(9, tier));
-      const labels = TERRITORY_LABELS[tIdx];
-      const accents = TERRITORY_ACCENTS[tIdx];
-      const pickIdx = (w.c * 3 + w.r * 5) % labels.length;
-      const label = labels[pickIdx];
-      const accent = accents[pickIdx];
-
-      ctx.save();
-      // Subtle colored awning / roof accent bar on front face
-      ctx.fillStyle = accent;
-      ctx.globalAlpha = 0.72;
-      ctx.fillRect(w.x + 3, w.y + roofH - 6, w.w - 6, 5);
-      ctx.globalAlpha = 1;
-
-      if (tier <= 1) {
-        // Station / Residential: pitched roof ridge & shingle lines
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(w.x + 4, w.y + roofH * 0.42); ctx.lineTo(w.x + w.w - 4, w.y + roofH * 0.42);
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.2)";
-        for (let sx = 12; sx < w.w; sx += 14) {
-          ctx.beginPath();
-          ctx.moveTo(w.x + sx, w.y + 4); ctx.lineTo(w.x + sx, w.y + roofH - 7);
-          ctx.stroke();
-        }
-      } else if (tier === 2 || tier === 3) {
-        // Commercial / Industrial: corrugated container ribs
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
-        ctx.lineWidth = 2;
-        for (let rx = 10; rx < w.w; rx += 10) {
-          ctx.beginPath();
-          ctx.moveTo(w.x + rx, w.y + 5); ctx.lineTo(w.x + rx, w.y + roofH - 7);
-          ctx.stroke();
-        }
-      } else if (tier === 6 || tier === 9) {
-        // Military / Safe-Zone: riveted steel barrier plate
-        ctx.fillStyle = "rgba(255,255,255,0.12)";
-        [[10,10],[w.w-10,10],[10,roofH-12],[w.w-10,roofH-12]].forEach(([dx, dy]) => {
-          ctx.beginPath(); ctx.arc(w.x + dx, w.y + dy, 2, 0, Math.PI * 2); ctx.fill();
-        });
-      } else {
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.26)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(w.x + 6, w.y + roofH * 0.44); ctx.lineTo(w.x + w.w - 6, w.y + roofH * 0.44);
-        ctx.stroke();
+      // Subtle stone block masonry courses
+      ctx.strokeStyle = "rgba(25, 19, 14, 0.28)";
+      ctx.lineWidth = 1;
+      for (let by = y + 20; by < y + wh; by += 20) {
+        ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + ww, by); ctx.stroke();
+      }
+      for (let bx = x + 26; bx < x + ww; bx += 26) {
+        ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx, y + wh); ctx.stroke();
       }
 
-      if (w.seed > 0.46 && tier >= 1) {
-        ctx.strokeStyle = env.wallCrack || "rgba(255,255,255,0.09)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(w.x + 14 + w.seed * 16, w.y + 8);
-        ctx.lineTo(w.x + 26 + w.seed * 16, w.y + 26);
-        ctx.lineTo(w.x + 18 + w.seed * 22, w.y + roofH - 12);
-        ctx.stroke();
-      }
+      // Highlighted stone coping edge facing the playable arena
+      ctx.fillStyle = "rgba(255, 248, 232, 0.14)";
+      if (w.r === 0) ctx.fillRect(x, y + wh - 10, ww, 8);
+      if (w.r === 8) ctx.fillRect(x, y + 2, ww, 8);
+      if (w.c === 0) ctx.fillRect(x + ww - 10, y, 8, wh);
+      if (w.c === 15) ctx.fillRect(x + 2, y, 8, wh);
 
-      // Crisp rooftop signboard plaque matching the territory (e.g., CANTEEN, TICKETS, WASHROOM)
-      ctx.fillStyle = "rgba(9, 13, 20, 0.72)";
+      // Inked inner border rim
+      ctx.strokeStyle = env.wallBorder || "#2b211a";
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.roundRect(w.x + 8, w.y + 22, w.w - 16, 18, 3);
-      ctx.fill();
-      ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
-      ctx.font = "800 8.5px -apple-system, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, w.x + w.w / 2, w.y + 31);
-
-      // Tiny front doorway notch on south wall face
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(w.x + w.w / 2 - 7, w.y + roofH + 1, 14, 9);
-
-      ctx.restore();
+      if (!adjN) { ctx.moveTo(x, y + 0.8); ctx.lineTo(x + ww, y + 0.8); }
+      if (!adjS) { ctx.moveTo(x, y + wh - 0.8); ctx.lineTo(x + ww, y + wh - 0.8); }
+      if (!adjW) { ctx.moveTo(x + 0.8, y); ctx.lineTo(x + 0.8, y + wh); }
+      if (!adjE) { ctx.moveTo(x + ww - 0.8, y); ctx.lineTo(x + ww - 0.8, y + wh); }
+      ctx.stroke();
+      return;
     }
 
-    // Crisp hand-inked outline
-    ctx.strokeStyle = env.wallBorder || "#64748b";
-    ctx.lineWidth = w.isBorder ? 2 : 1.6;
-    ctx.strokeRect(w.x + 0.8, w.y + 0.8, w.w - 1.6, w.h - 1.6);
+    // 2. INTERIOR HAND-ILLUSTRATED BUILDING (continuous unified roofs, facades, windows, doors)
+    // Grounded soft directional drop shadow cast southeast
+    ctx.fillStyle = "rgba(26, 20, 14, 0.36)";
+    if (!adjS) ctx.fillRect(x + 6, y + wh, ww, 11);
+    if (!adjE) ctx.fillRect(x + ww, y + 8, 10, wh - 2);
+
+    // Choose cohesive warm architectural roof palette per territory
+    const roofPalettes = [
+      ["#8c4a38", "#6e5244", "#55645c", "#7c5c3e"], // Tier 0: terracotta / slate / moss station roofs
+      ["#9a4f38", "#64564d", "#4f625a", "#8a6a44"], // Tier 1: residential pitched roofs
+      ["#4f5b66", "#5e534a", "#475569", "#6b5a4e"], // Tier 2: commercial city roofs
+      ["#57534e", "#6b4c35", "#44403c", "#52525b"], // Tier 3: industrial corrugated roofs
+      ["#475569", "#3b4d5e", "#52606d", "#4a5568"], // Tier 4: hospital concrete roofs
+    ];
+    const pIdx = Math.min(roofPalettes.length - 1, Math.max(0, tier));
+    const baseRoof = roofPalettes[pIdx][(w.c + w.r * 2) % 4];
+    const roofH = !adjS ? wh - 16 : wh;
+
+    // Base roof fill (connects seamlessly across neighboring cells)
+    ctx.fillStyle = tier <= 4 ? baseRoof : env.wallFill;
+    ctx.fillRect(x, y, ww + (adjE ? 0.6 : 0), roofH + (adjS ? 0.6 : 0));
+
+    // Sunlit north-slope highlight vs deeper south-slope shading (gives real 2.5D pitched roof depth)
+    if (!adjN && adjS) {
+      ctx.fillStyle = "rgba(255, 240, 214, 0.14)";
+      ctx.fillRect(x, y, ww, 18);
+    }
+    ctx.fillStyle = "rgba(20, 14, 10, 0.12)";
+    ctx.fillRect(x, y + roofH * 0.55, ww, roofH * 0.45);
+
+    // Overlapping terracotta / slate shingle courses across every single cell
+    ctx.save();
+    if (tier <= 1) {
+      ctx.strokeStyle = "rgba(25, 16, 12, 0.24)";
+      ctx.lineWidth = 1.2;
+      for (let ry = y + 12; ry < y + roofH - 2; ry += 12) {
+        ctx.beginPath();
+        ctx.moveTo(x, ry);
+        ctx.lineTo(x + ww, ry);
+        ctx.stroke();
+        // Staggered vertical shingle ticks
+        const offset = ((ry - y) % 24 === 0) ? 0 : 9;
+        for (let rx = x + offset; rx < x + ww; rx += 18) {
+          ctx.beginPath();
+          ctx.moveTo(rx, ry - 12);
+          ctx.lineTo(rx, ry);
+          ctx.stroke();
+        }
+      }
+      // Lighter ridge cap along center of north-facing roofs
+      if (!adjN) {
+        ctx.fillStyle = "rgba(245, 232, 210, 0.22)";
+        ctx.fillRect(x, y + 3, ww, 4);
+      }
+    } else {
+      // Standing-seam / corrugated roof panels for commercial, industrial, hospital, etc.
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.24)";
+      ctx.lineWidth = 1.5;
+      for (let rx = x + 12; rx < x + ww; rx += 12) {
+        ctx.beginPath();
+        ctx.moveTo(rx, y);
+        ctx.lineTo(rx, y + roofH);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle organic roof weathering & cracks
+    if (w.seed > 0.52) {
+      ctx.strokeStyle = "rgba(20, 14, 10, 0.28)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 14 + w.seed * 14, y + 10);
+      ctx.lineTo(x + 28 + w.seed * 12, y + 28);
+      ctx.lineTo(x + 19 + w.seed * 18, y + roofH - 12);
+      ctx.stroke();
+    }
+
+    // Varied rooftop fixtures (skylights, vents, brick chimneys, AC units) — no empty flat blocks
+    if (w.seed > 0.62 && roofH > 40) {
+      ctx.fillStyle = "rgba(22, 34, 48, 0.72)";
+      ctx.fillRect(x + 18, y + 18, 26, 16);
+      ctx.fillStyle = "rgba(186, 230, 253, 0.22)";
+      ctx.fillRect(x + 20, y + 20, 10, 12);
+      ctx.strokeStyle = "rgba(241, 245, 249, 0.35)";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x + 18, y + 18, 26, 16);
+    } else if (w.seed < 0.28 && roofH > 40) {
+      // Brick chimney / roof vent housing
+      ctx.fillStyle = "#5a463a";
+      ctx.fillRect(x + ww - 24, y + 14, 14, 14);
+      ctx.fillStyle = "#2b211a";
+      ctx.fillRect(x + ww - 20, y + 18, 6, 6);
+      ctx.strokeStyle = "#231a14";
+      ctx.lineWidth = 1.3;
+      ctx.strokeRect(x + ww - 24, y + 14, 14, 14);
+    }
+    ctx.restore();
+
+    // Exposed south exterior facade (warm stucco/brick wall, framed windows, wooden doorway, awning)
+    if (!adjS) {
+      const fy = y + roofH;
+      const fh = wh - roofH;
+
+      // Eave shadow band & cream/brick facade plaster
+      ctx.fillStyle = "#b8ab98";
+      ctx.fillRect(x, fy, ww, fh);
+      ctx.fillStyle = "rgba(30, 20, 14, 0.32)";
+      ctx.fillRect(x, fy, ww, 4);
+
+      // Colored architectural awning / canopy overhang
+      const tIdx = Math.max(0, Math.min(9, tier));
+      const accents = TERRITORY_ACCENTS[tIdx];
+      ctx.fillStyle = accents[(w.c * 3 + w.r * 5) % accents.length];
+      ctx.fillRect(x, fy - 4, ww, 5);
+      // Awning stripe ticks
+      ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+      for (let ax = x + 6; ax < x + ww; ax += 14) {
+        ctx.fillRect(ax, fy - 4, 6, 5);
+      }
+
+      // Framed glass windows with mullions
+      const drawWin = (wx) => {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(wx, fy + 4, 14, 8);
+        ctx.fillStyle = "rgba(186, 230, 253, 0.28)";
+        ctx.fillRect(wx + 1, fy + 5, 5, 6);
+        ctx.strokeStyle = "#3f332a";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(wx, fy + 4, 14, 8);
+      };
+      drawWin(x + 10);
+      drawWin(x + ww - 24);
+
+      // Recessed wooden doorway & stone step on alternating facade segments
+      if ((w.c + w.r) % 2 === 0) {
+        ctx.fillStyle = "#3b281e";
+        ctx.fillRect(x + ww / 2 - 7, fy + 3, 14, fh - 3);
+        ctx.fillStyle = "#948978";
+        ctx.fillRect(x + ww / 2 - 9, fy + fh - 1, 18, 3);
+      }
+    }
+
+    // Inked outline ONLY on exposed outer edges (no tile grid seams inside buildings)
+    ctx.strokeStyle = "#2b211a";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    if (!adjN) { ctx.moveTo(x, y + 0.8); ctx.lineTo(x + ww, y + 0.8); }
+    if (!adjS) { ctx.moveTo(x, y + wh - 0.8); ctx.lineTo(x + ww, y + wh - 0.8); }
+    if (!adjW) { ctx.moveTo(x + 0.8, y); ctx.lineTo(x + 0.8, y + wh); }
+    if (!adjE) { ctx.moveTo(x + ww - 0.8, y); ctx.lineTo(x + ww - 0.8, y + wh); }
+    ctx.stroke();
   }
 
   function drawProp(ctx, prop) {
     ctx.save();
     ctx.translate(prop.x, prop.y);
+    ctx.globalAlpha = 0.88;
+
+    let spritePath = "props/rubble.webp";
+    let maxSize = 34;
+    if (prop.kind === "tree") {
+      spritePath = (prop.rot > 0) ? "props/oak-autumn.webp" : "props/pine-summer.webp";
+      maxSize = 46;
+    } else if (prop.kind === "crate") {
+      spritePath = "props/handcart.webp";
+      maxSize = 34;
+    } else if (prop.kind === "car") {
+      spritePath = (prop.rot > 0) ? "props/truck.webp" : "props/bus.webp";
+      maxSize = 54;
+    }
+
+    const img = loadSprite(spritePath);
+    if (isReady(img)) {
+      drawShadow(ctx, maxSize * 0.34, maxSize * 0.2, 8);
+      drawAspectFit(ctx, img, 0, -2, maxSize, maxSize);
+      ctx.restore();
+      return;
+    }
+
     ctx.rotate(prop.rot);
     ctx.globalAlpha = 0.72;
 

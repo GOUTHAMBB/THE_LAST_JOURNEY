@@ -123,11 +123,14 @@ TLJ.Enemies = (function () {
       id: nextEnemyId++,
       type: "red",
       isBoss: true,
+      bossType: cfg.bossType || "brute",
       isMajor: !!cfg.isMajor,
       isFinal: !!cfg.isFinal,
       hasAoe: !!cfg.hasAoe,
       phase: 1,
       name: cfg.name,
+      title: cfg.title || "Mutated Threat",
+      themeColor: cfg.themeColor || cfg.shade,
       x, y,
       homeX: x, homeY: y,
       radius: Math.min(32, cfg.radius),
@@ -138,18 +141,26 @@ TLJ.Enemies = (function () {
       damage: cfg.isFinal ? 4 : cfg.isMajor ? 3 : 2,
       hitFlash: 0,
       attackCooldown: 0,
-      state: cfg.isFinal ? "alert" : "idle",
-      detectionRadius: cfg.isFinal ? 9999 : 420,
+      // Transformation state: normal zombie (~2.2s) -> transforming (~2.4s) -> active
+      transformState: "zombie",
+      transformTimer: 2.2,
+      transformDuration: 2.4,
+      transformProgress: 0,
+      phantomHidden: false,
+      phantomHideTimer: 0,
+      abilityTimer: 3.0,
+      state: "alert",
+      detectionRadius: 9999,
       loseSightTimer: 0,
       patrolPhase: 0,
       dead: false,
       color: cfg.shade,
       aoeTimer: cfg.hasAoe ? 3.5 : 999,
-      aoeInterval: cfg.isFinal ? 4.0 : 5.6,
+      aoeInterval: cfg.aoeInterval || (cfg.isFinal ? 4.0 : 5.2),
       aoeWarning: false,
       aoeCharge: 0,
       aoeDuration: cfg.isFinal ? 1.1 : 1.35,
-      aoeRadius: cfg.isFinal ? 155 : 125,
+      aoeRadius: cfg.aoeRadius || (cfg.isFinal ? 150 : 120),
       burstTimer: cfg.isFinal ? 4.8 : 999,
       radialTimer: cfg.isFinal ? 3.6 : 999,
     };
@@ -157,6 +168,8 @@ TLJ.Enemies = (function () {
 
   function damageEnemy(enemy, amount) {
     if (enemy.dead) return false;
+    // Prevent exploiting boss transformation or Phantom disappearance
+    if (enemy.isBoss && (enemy.transformState !== "active" || enemy.phantomHidden)) return false;
     enemy.hitFlash = 0.14;
     // Taking damage immediately alerts dormant zombies!
     enemy.state = "alert";
@@ -189,9 +202,14 @@ TLJ.Enemies = (function () {
     flowField,
     companions,
     enemyProjectiles,
-    onCompanionDeath
+    onCompanionDeath,
+    onBossTransformed
   ) {
     let killsThisFrame = 0;
+
+    if (TLJ.Bosses && TLJ.Bosses.updateToxicZones) {
+      TLJ.Bosses.updateToxicZones(dt, player);
+    }
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -199,6 +217,13 @@ TLJ.Enemies = (function () {
 
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.attackCooldown > 0) e.attackCooldown -= dt;
+
+      // Drive dramatic zombie -> boss transformation before boss activates
+      if (e.isBoss && e.transformState !== "active") {
+        e.animTime = (e.animTime || 0) + dt;
+        const ready = TLJ.Bosses.updateTransformation(dt, e, weaponSystem, onBossTransformed);
+        if (!ready) continue;
+      }
 
       const dx = player.x - e.x;
       const dy = player.y - e.y;
@@ -326,9 +351,10 @@ TLJ.Enemies = (function () {
         TLJ.Maps.resolveCircleWalls(e, e.radius, map);
       }
 
-      // Boss special attacks (AoE + Phase 2 radial barrage)
-      if (e.isBoss && e.hasAoe) {
+      // Boss special attacks (unique per archetype: Brute, Phantom, Plague, Stalker, Harbinger)
+      if (e.isBoss && e.transformState === "active") {
         TLJ.Bosses.updateBossAttack(dt, e, player, weaponSystem, map, enemyProjectiles);
+        if (e.phantomHidden) continue;
       }
 
       // Contact attack against player
@@ -450,10 +476,11 @@ TLJ.Enemies = (function () {
           x: d.x,
           y: d.y,
           radius: d.radius,
-          color: d.color,
+          color: d.themeColor || d.color,
           angle: d.angle || 0,
-          life: 0.35,
-          maxLife: 0.35,
+          bossType: d.isBoss ? (d.bossType || "brute") : null,
+          life: d.isBoss ? 0.85 : 0.35,
+          maxLife: d.isBoss ? 0.85 : 0.35,
         });
         enemies.splice(i, 1);
       }

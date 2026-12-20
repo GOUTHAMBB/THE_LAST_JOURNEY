@@ -30,7 +30,10 @@ TLJ.UI = (function () {
     return n < 10 ? `0${n}` : `${n}`;
   }
 
+  let savedCallbacks = {};
+
   function init(callbacks) {
+    savedCallbacks = callbacks || {};
     const ids = [
       "hud", "hud-stage", "hud-env", "hud-loc-name", "hud-dest-name",
       "hud-stage-progress", "hud-enemies-left", "hud-exit-status", "hud-toast",
@@ -263,13 +266,15 @@ TLJ.UI = (function () {
       els["hud-exit-status"].classList.toggle("locked", !unlocked);
     }
 
-    // Boss HP bar
-    const boss = enemies.find((e) => e.isBoss && !e.dead);
+    // Boss HP bar (shows Name + Title + unique color theme while active)
+    const boss = enemies.find((e) => e.isBoss && !e.dead && e.transformState === "active");
     if (boss) {
       els["boss-hud"].classList.remove("hidden");
-      els["boss-hud-name"].textContent = boss.name;
+      els["boss-hud"].style.borderColor = boss.themeColor || "rgba(244, 63, 94, 0.55)";
+      els["boss-hud-name"].textContent = `${boss.name} — ${boss.title || ""}`.trim();
       els["boss-hud-phase"].textContent = boss.isFinal ? `PHASE ${boss.phase}` : "BOSS";
       els["boss-hp-bar"].style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      els["boss-hp-bar"].style.background = boss.themeColor || "#f43f5e";
     } else {
       els["boss-hud"].classList.add("hidden");
     }
@@ -486,7 +491,7 @@ TLJ.UI = (function () {
         const cur = s === mapState.currentStage;
         const discovered = done || cur || s <= mapState.currentStage + 1 || s === 50;
         const clue = TLJ.Story.getClueInfo(s);
-        const statusLabel = cur ? "CURRENT LOCATION" : done ? "COMPLETED" : s === 50 ? "SON'S SHELTER" : discovered ? "DISCOVERED" : "UNDISCOVERED";
+        const statusLabel = cur ? "CURRENT LOCATION" : done ? "COMPLETED" : s === 50 ? "SON'S SHELTER" : discovered ? "DISCOVERED" : "LOCKED";
 
         tt.innerHTML = discovered
           ? `<div class="tt-status">${statusLabel} • STAGE ${pad2(s)}</div>
@@ -831,6 +836,7 @@ TLJ.UI = (function () {
       if (done) return;
       done = true;
       stopCutsceneAnimation();
+      if (TLJ.Audio.stopVoice) TLJ.Audio.stopVoice();
       hideModal("screen-cutscene");
       if (onComplete) onComplete();
     };
@@ -851,11 +857,19 @@ TLJ.UI = (function () {
       });
     }
 
+    const playLineAudio = (l) => {
+      if (l && l.voice && TLJ.Audio.playVoice) {
+        TLJ.Audio.playVoice(l.voice);
+      } else {
+        TLJ.Audio.dialogueCue(((l && l.speaker) || "father").toLowerCase());
+      }
+    };
+
     const advance = () => {
       idx++;
       if (idx >= lines.length) finish();
       else {
-        TLJ.Audio.dialogueCue((lines[idx].speaker || "father").toLowerCase());
+        playLineAudio(lines[idx]);
         els["btn-cs-next"].textContent = idx === lines.length - 1 ? "CONTINUE" : "NEXT";
       }
     };
@@ -864,7 +878,7 @@ TLJ.UI = (function () {
     els["btn-cs-skip"].onclick = finish;
 
     showModal("screen-cutscene");
-    TLJ.Audio.dialogueCue((lines[0].speaker || "father").toLowerCase());
+    playLineAudio(lines[0]);
     els["btn-cs-next"].textContent = lines.length === 1 ? "CONTINUE" : "NEXT";
 
     let t = 0;
@@ -980,8 +994,20 @@ TLJ.UI = (function () {
     let sceneIdx = 0;
     let sceneTime = 0;
     let finished = false;
-    const finish = () => { if (finished) return; finished = true; stopIntroAnimation(); onFinish(); };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      stopIntroAnimation();
+      if (TLJ.Audio.stopVoice) TLJ.Audio.stopVoice();
+      onFinish();
+    };
     els["btn-skip-intro"].onclick = finish;
+    let lastIntroVoiceKey = null;
+    const playIntroVoiceOnce = (key) => {
+      if (lastIntroVoiceKey === key) return;
+      lastIntroVoiceKey = key;
+      if (TLJ.Audio.playVoice) TLJ.Audio.playVoice(key);
+    };
 
     els["intro-dots"].innerHTML = "";
     scenes.forEach((_, i) => {
@@ -994,6 +1020,17 @@ TLJ.UI = (function () {
       const s = scenes[i];
       els["intro-caption"].textContent = s.caption;
       els["intro-sub"].textContent = s.sub;
+      if (s.id === "station") {
+        TLJ.Audio.setMusic("station");
+        playIntroVoiceOnce("intro_station_0");
+      } else if (s.id === "chaos") {
+        TLJ.Audio.setMusic("train_leaving");
+        playIntroVoiceOnce("intro_chaos_0");
+      } else if (s.id === "phone_son") {
+        playIntroVoiceOnce("intro_phone_son_0");
+      } else if (s.id === "phone_dad") {
+        playIntroVoiceOnce("intro_phone_dad_0");
+      }
       if (s.speaker) {
         els["intro-speaker"].textContent = s.speaker;
         els["intro-speaker"].className = "intro-speaker" + (s.speaker === "FATHER" ? " dad" : "");
@@ -1019,6 +1056,10 @@ TLJ.UI = (function () {
         sceneIdx++;
         if (sceneIdx >= scenes.length) { finish(); return; }
         applySceneUI(sceneIdx);
+      }
+      // Trigger Son's boarding voice line when he steps onto the train (t >= 1.5s)
+      if (scenes[sceneIdx].id === "station" && sceneTime >= 1.5) {
+        playIntroVoiceOnce("intro_station_1");
       }
       drawIntroScene(ctx, canvas.width, canvas.height, scenes[sceneIdx].id, sceneTime);
       introAnimId = requestAnimationFrame(frame);

@@ -3,7 +3,7 @@ window.TLJ = window.TLJ || {};
 TLJ.Game = (function () {
   // Dev/QA flag: allows pressing 'P' during gameplay to skip the current stage.
   // Set to false to disable level skipping.
-  const ENABLE_DEV_STAGE_SKIP = true;
+  const ENABLE_DEV_STAGE_SKIP = false;
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -110,6 +110,7 @@ TLJ.Game = (function () {
     currentMap = TLJ.Maps.generateStageMap(stage);
     weaponSystem.reset();
     if (TLJ.Enemies.resetEffects) TLJ.Enemies.resetEffects();
+    if (TLJ.Bosses.resetEffects) TLJ.Bosses.resetEffects();
     enemyProjectiles.length = 0;
 
     player.x = currentMap.start.x;
@@ -371,7 +372,7 @@ TLJ.Game = (function () {
 
     if (stage === 22 && !wifeRevealSeen) {
       wifeRevealSeen = true;
-      TLJ.Audio.setMusic("companion");
+      TLJ.Audio.setMusic("mother_news");
       playStoryCutscene({
         kicker: "ACT 4 — THE TRUTH",
         rightChar: companions.ramon.joined && companions.ramon.alive ? "ramon" : "elena",
@@ -504,6 +505,51 @@ TLJ.Game = (function () {
       isMouseDown = false;
       for (const k in keys) keys[k] = false;
     });
+
+    // Mobile touch D-pad & FIRE button (auto-aims toward nearest living enemy)
+    document.querySelectorAll(".m-btn[data-key]").forEach((btn) => {
+      const code = btn.getAttribute("data-key");
+      const press = (e) => { e.preventDefault(); keys[code] = true; btn.classList.add("pressed"); TLJ.Audio.init(); };
+      const release = (e) => { e.preventDefault(); keys[code] = false; btn.classList.remove("pressed"); };
+      btn.addEventListener("pointerdown", press);
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("pointerleave", release);
+    });
+
+    const fireBtn = document.getElementById("m-btn-fire");
+    if (fireBtn) {
+      const aimNearest = () => {
+        let nearest = null;
+        let bestD = Infinity;
+        for (let i = 0; i < enemies.length; i++) {
+          const en = enemies[i];
+          if (en.dead) continue;
+          const d = Math.hypot(en.x - player.x, en.y - player.y);
+          if (d < bestD) { bestD = d; nearest = en; }
+        }
+        if (nearest) {
+          mouse.x = nearest.x;
+          mouse.y = nearest.y;
+        }
+      };
+      fireBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        TLJ.Audio.init();
+        aimNearest();
+        isMouseDown = true;
+        fireBuffered = true;
+        fireBtn.classList.add("pressed");
+      });
+      const stopFire = (e) => {
+        e.preventDefault();
+        isMouseDown = false;
+        fireBtn.classList.remove("pressed");
+      };
+      fireBtn.addEventListener("pointerup", stopFire);
+      fireBtn.addEventListener("pointercancel", stopFire);
+      fireBtn.addEventListener("pointerleave", stopFire);
+    }
   }
 
   function updatePickups() {
@@ -598,7 +644,11 @@ TLJ.Game = (function () {
     const kills = TLJ.Enemies.updateEnemies(
       dt, enemies, player, weaponSystem, WORLD_W, WORLD_H, currentMap, flowField,
       companions, enemyProjectiles,
-      (msg) => { fallenCompanionMsg = msg; TLJ.UI.showToast(msg, 3000); }
+      (msg) => { fallenCompanionMsg = msg; TLJ.UI.showToast(msg, 3000); },
+      (boss) => {
+        triggerShake(7, 0.35);
+        TLJ.UI.showToast(`${boss.name} — ${boss.title.toUpperCase()}`, 3400);
+      }
     );
     if (player.hp < hpBeforeUpdate) {
       triggerShake(player.lastDamageHeavy ? 8 : 4, player.lastDamageHeavy ? 0.26 : 0.14);
@@ -614,11 +664,13 @@ TLJ.Game = (function () {
       const compKey = isRamon ? "ramon" : "elena";
       if (!companions[compKey].sacrificed) {
         companions[compKey].sacrificed = true;
+        TLJ.Audio.setMusic("character_death");
         playStoryCutscene({
           kicker: isRamon ? "ACT 6 — RAMON'S SACRIFICE" : "ACT 6 — ELENA'S SACRIFICE",
           rightChar: compKey,
           lines: isRamon ? TLJ.Story.SACRIFICE_RAMON_LINES : TLJ.Story.SACRIFICE_ELENA_LINES,
           after: () => {
+            selectMusicForStage(stage);
             state = "PLAYING";
             lastTime = performance.now();
             TLJ.UI.setScreen(state, canvas);
@@ -636,11 +688,13 @@ TLJ.Game = (function () {
       TLJ.UI.showToast(`+${ammoRefund} BULLETS RECOVERED FROM BOSS!`, 2800);
 
       if (TLJ.Story.BOSS_DEATH_HUMAN && TLJ.Story.BOSS_DEATH_HUMAN[stage]) {
+        TLJ.Audio.setMusic("villain_defeat");
         playStoryCutscene({
           kicker: `STAGE ${stage} — A MOMENT OF HUMANITY (+${ammoRefund} AMMO)`,
           rightChar: "ramon",
           lines: TLJ.Story.BOSS_DEATH_HUMAN[stage],
           after: () => {
+            selectMusicForStage(stage);
             state = "PLAYING";
             lastTime = performance.now();
             TLJ.UI.setScreen(state, canvas);
@@ -718,6 +772,9 @@ TLJ.Game = (function () {
 
     if (currentMap && (state === "PLAYING" || state === "PAUSED" || state === "STAGE_COMPLETE" || state === "CUTSCENE")) {
       TLJ.Maps.renderWallsAndMarkers(ctx, currentMap, env, elapsedTime, isExitLocked(), exitUnlockAnim);
+      if (TLJ.Bosses && TLJ.Bosses.renderToxicZones) {
+        TLJ.Bosses.renderToxicZones(ctx, elapsedTime);
+      }
       stageManager.renderPickups(ctx, pickups, elapsedTime);
       weaponSystem.render(ctx);
       companions.render(ctx, elapsedTime);

@@ -200,144 +200,144 @@ TLJ.Story = (function () {
 
   // Act 3: Companion introduction cutscenes (Stage 07 & Stage 18)
   const RAMON_JOIN_LINES = [
-    { speaker: "RAMON", text: "Easy, easy! Lower the gun—I'm not one of them." },
-    { speaker: "FATHER", text: "I'm looking for my son. The northbound train left without me." },
-    { speaker: "RAMON", text: "Name's Ramon. I know these streets better than anyone alive." },
-    { speaker: "RAMON", text: "You won't make it north alone. I've got your flank—let's move." },
+    { speaker: "RAMON", voice: "ramon_join_0", text: "Easy, easy! Lower the gun—I'm not one of them." },
+    { speaker: "FATHER", voice: "ramon_join_1", text: "I'm looking for my son. The northbound train left without me." },
+    { speaker: "RAMON", voice: "ramon_join_2", text: "Name's Ramon. I know these streets better than anyone alive." },
+    { speaker: "RAMON", voice: "ramon_join_3", text: "You won't make it north alone. I've got your flank—let's move." },
   ];
 
   const ELENA_JOIN_LINES = [
-    { speaker: "ELENA", text: "Over here! Behind the barricade—quietly!" },
-    { speaker: "FATHER", text: "Are you hurt? We're trying to reach the North Shelter." },
-    { speaker: "ELENA", text: "I'm Elena, paramedic. My clinic went dark two nights ago." },
-    { speaker: "ELENA", text: "I can patch small wounds if you drop low. Take me with you." },
+    { speaker: "ELENA", voice: "elena_join_0", text: "Over here! Behind the barricade—quietly!" },
+    { speaker: "FATHER", voice: "elena_join_1", text: "Are you hurt? We're trying to reach the North Shelter." },
+    { speaker: "ELENA", voice: "elena_join_2", text: "I'm Elena, paramedic. My clinic went dark two nights ago." },
+    { speaker: "ELENA", voice: "elena_join_3", text: "I can patch small wounds if you drop low. Take me with you." },
   ];
 
   // Act 4: Wife's death revelation (exact user dialogue)
   const WIFE_REVELATION_LINES = [
-    { speaker: "RAMON", text: "There's something you need to know. I've been trying to find the right time to tell you." },
-    { speaker: "FATHER", text: "What is it?" },
-    { speaker: "RAMON", text: "I knew your family. I was near your neighbourhood when everything happened." },
-    { speaker: "FATHER", text: "Where is she? Have you seen her?" },
-    { speaker: "RAMON", text: "I'm sorry, brother. Your wife... she didn't make it." },
-    { speaker: "FATHER", text: "No. Don't say that. She was supposed to be with him. She was supposed to keep him safe." },
-    { speaker: "RAMON", text: "She did everything she could." },
-    { speaker: "FATHER", text: "And now he's all alone..." },
-    { speaker: "FATHER", text: "I've already lost her. I'm not losing my son too.", pause: true },
+    { speaker: "RAMON", voice: "wife_0", text: "There's something you need to know. I've been trying to find the right time to tell you." },
+    { speaker: "FATHER", voice: "wife_1", text: "What is it?" },
+    { speaker: "RAMON", voice: "wife_2", text: "I knew your family. I was near your neighbourhood when everything happened." },
+    { speaker: "FATHER", voice: "wife_3", text: "Where is she? Have you seen her?" },
+    { speaker: "RAMON", voice: "wife_4", text: "I'm sorry, brother. Your wife... she didn't make it." },
+    { speaker: "FATHER", voice: "wife_5", text: "No. Don't say that. She was supposed to be with him. She was supposed to keep him safe." },
+    { speaker: "RAMON", voice: "wife_6", text: "She did everything she could." },
+    { speaker: "FATHER", voice: "wife_7", text: "And now he's all alone..." },
+    { speaker: "FATHER", voice: "wife_8", text: "I've already lost her. I'm not losing my son too.", pause: true },
   ];
 
   // Act 6: Companion sacrifices during Final Boss
   const SACRIFICE_RAMON_LINES = [
-    { speaker: "RAMON", text: "Go! Your boy is waiting!" },
-    { speaker: "FATHER", text: "I'm not leaving you!" },
-    { speaker: "RAMON", text: "You promised him. Don't make that promise meaningless!" },
+    { speaker: "RAMON", voice: "ramon_sac_0", text: "Go! Your boy is waiting!" },
+    { speaker: "FATHER", voice: "ramon_sac_1", text: "I'm not leaving you!" },
+    { speaker: "RAMON", voice: "ramon_sac_2", text: "You promised him. Don't make that promise meaningless!" },
   ];
 
   const SACRIFICE_ELENA_LINES = [
-    { speaker: "ELENA", text: "Both of us have come this far. One of us has to make sure you finish this." },
-    { speaker: "FATHER", text: "Elena—no!" },
-    { speaker: "ELENA", text: "Just a little further... go bring him home." },
+    { speaker: "ELENA", voice: "elena_sac_0", text: "Both of us have come this far. One of us has to make sure you finish this." },
+    { speaker: "FATHER", voice: "elena_sac_1", text: "Elena—no!" },
+    { speaker: "ELENA", voice: "elena_sac_2", text: "Just a little further... go bring him home." },
   ];
 
   // Act 7: Phase 2 Final Boss Flashback & Scripted 30% Revival
   const REVIVAL_LINES = [
-    { speaker: "SON", text: "\"Dad... I'm scared.\"" },
-    { speaker: "FATHER", text: "\"Don't worry, son. I'll be there.\"" },
-    { speaker: "FATHER", text: "NOT YET. MY SON IS WAITING." },
+    { speaker: "SON", voice: "revival_0", text: "\"Dad... I'm scared.\"" },
+    { speaker: "FATHER", voice: "revival_1", text: "\"Don't worry, son. I'll be there.\"" },
+    { speaker: "FATHER", voice: "revival_2", text: "NOT YET. MY SON IS WAITING." },
   ];
 
   // Act 8: Final Reunion dialogue (Son hidden at first, Dad calls, Son responds & runs out to hug)
   const REUNION_LINES = [
-    { speaker: "FATHER", text: "Son...? Are you in here? It's Dad." },
-    { speaker: "SON", text: "...Dad? Is it really you?" },
-    { speaker: "SON", text: "Dad! You came! I was so scared!" },
-    { speaker: "FATHER", text: "I told you I would. I'm here now—I'm not letting go again." },
+    { speaker: "FATHER", voice: "reunion_0", text: "Son...? Are you in here? It's Dad." },
+    { speaker: "SON", voice: "reunion_1", text: "...Dad? Is it really you?" },
+    { speaker: "SON", voice: "reunion_2", text: "Dad! You came! I was so scared!" },
+    { speaker: "FATHER", voice: "reunion_3", text: "I told you I would. I'm here now—I'm not letting go again." },
   ];
 
   // Villain / Boss intros & dying human-awakening lines (real person briefly breaking through)
   const BOSS_INTROS = {
     5: [
-      { speaker: "WATCHMAN", text: "Wait... stay back! I can't control my hands!" },
-      { speaker: "FATHER", text: "I'm sorry. I have to pass to reach my son." },
+      { speaker: "WATCHMAN", voice: "boss_intro_5_0", text: "Wait... stay back! I can't control my hands!" },
+      { speaker: "FATHER", voice: "boss_intro_5_1", text: "I'm sorry. I have to pass to reach my son." },
     ],
     10: [
-      { speaker: "WARDEN", text: "Stay back... please... my body won't stop moving!" },
-      { speaker: "FATHER", text: "I'm sorry. I have to get through to find my son." },
+      { speaker: "WARDEN", voice: "boss_intro_10_0", text: "Stay back... please... my body won't stop moving!" },
+      { speaker: "FATHER", voice: "boss_intro_10_1", text: "I'm sorry. I have to get through to find my son." },
     ],
     15: [
-      { speaker: "CLERK", text: "No... don't look at me... get out of the arcade!" },
-      { speaker: "FATHER", text: "Hang on. I'll end this." },
+      { speaker: "CLERK", voice: "boss_intro_15_0", text: "No... don't look at me... get out of the arcade!" },
+      { speaker: "FATHER", voice: "boss_intro_15_1", text: "Hang on. I'll end this." },
     ],
     20: [
-      { speaker: "FOREMAN", text: "Run... while I can still hold the gate back..." },
-      { speaker: "FATHER", text: "I'll end this quickly. Hold on." },
+      { speaker: "FOREMAN", voice: "boss_intro_20_0", text: "Run... while I can still hold the gate back..." },
+      { speaker: "FATHER", voice: "boss_intro_20_1", text: "I'll end this quickly. Hold on." },
     ],
     25: [
-      { speaker: "NURSE", text: "The stairs... they're trapped... turn back..." },
-      { speaker: "FATHER", text: "I can't turn back. He's waiting." },
+      { speaker: "NURSE", voice: "boss_intro_25_0", text: "The stairs... they're trapped... turn back..." },
+      { speaker: "FATHER", voice: "boss_intro_25_1", text: "I can't turn back. He's waiting." },
     ],
     30: [
-      { speaker: "ENGINEER", text: "Turn around... the tunnels swallow everyone." },
-      { speaker: "FATHER", text: "Not me. I made a promise." },
+      { speaker: "ENGINEER", voice: "boss_intro_30_0", text: "Turn around... the tunnels swallow everyone." },
+      { speaker: "FATHER", voice: "boss_intro_30_1", text: "Not me. I made a promise." },
     ],
     35: [
-      { speaker: "SENTRY", text: "Perimeter breached... save yourself..." },
-      { speaker: "FATHER", text: "I'm saving my son." },
+      { speaker: "SENTRY", voice: "boss_intro_35_0", text: "Perimeter breached... save yourself..." },
+      { speaker: "FATHER", voice: "boss_intro_35_1", text: "I'm saving my son." },
     ],
     40: [
-      { speaker: "CAPTAIN", text: "I tried to guard this bridge for them... I failed." },
-      { speaker: "FATHER", text: "Rest easy. I'll carry it from here." },
+      { speaker: "CAPTAIN", voice: "boss_intro_40_0", text: "I tried to guard this bridge for them... I failed." },
+      { speaker: "FATHER", voice: "boss_intro_40_1", text: "Rest easy. I'll carry it from here." },
     ],
     45: [
-      { speaker: "SCOUT", text: "The lights are so close... don't let it stop you..." },
-      { speaker: "FATHER", text: "I won't. Just a little further." },
+      { speaker: "SCOUT", voice: "boss_intro_45_0", text: "The lights are so close... don't let it stop you..." },
+      { speaker: "FATHER", voice: "boss_intro_45_1", text: "I won't. Just a little further." },
     ],
     50: [
-      { speaker: "HARBINGER", text: "You dragged yourself through fifty ruins... for one boy?" },
-      { speaker: "FATHER", text: "He's everything I have left. Move." },
+      { speaker: "HARBINGER", voice: "boss_intro_50_0", text: "You dragged yourself through fifty ruins... for one boy?" },
+      { speaker: "FATHER", voice: "boss_intro_50_1", text: "He's everything I have left. Move." },
     ],
   };
 
   const BOSS_DEATH_HUMAN = {
     5: [
-      { speaker: "WATCHMAN", text: "Thank you... take my spare magazines." },
-      { speaker: "WATCHMAN", text: "Look for Ramon's House past the market. He'll help you." },
+      { speaker: "WATCHMAN", voice: "boss_death_5_0", text: "Thank you... take my spare magazines." },
+      { speaker: "WATCHMAN", voice: "boss_death_5_1", text: "Look for Ramon's House past the market. He'll help you." },
     ],
     10: [
-      { speaker: "DOCTOR", text: "Thank you... the noise finally stopped." },
-      { speaker: "DOCTOR", text: "The evacuation convoy went north. Keep your ammo close... save him." },
+      { speaker: "DOCTOR", voice: "boss_death_10_0", text: "Thank you... the noise finally stopped." },
+      { speaker: "DOCTOR", voice: "boss_death_10_1", text: "The evacuation convoy went north. Keep your ammo close... save him." },
     ],
     15: [
-      { speaker: "CLERK", text: "The quiet feels so good... take my ammo." },
-      { speaker: "CLERK", text: "Stay off the main tracks if you can. Good luck, dad." },
+      { speaker: "CLERK", voice: "boss_death_15_0", text: "The quiet feels so good... take my ammo." },
+      { speaker: "CLERK", voice: "boss_death_15_1", text: "Stay off the main tracks if you can. Good luck, dad." },
     ],
     20: [
-      { speaker: "FOREMAN", text: "I can feel the cold air again... thank you." },
-      { speaker: "FOREMAN", text: "Follow the hospital road past the smelter. Don't look back." },
+      { speaker: "FOREMAN", voice: "boss_death_20_0", text: "I can feel the cold air again... thank you." },
+      { speaker: "FOREMAN", voice: "boss_death_20_1", text: "Follow the hospital road past the smelter. Don't look back." },
     ],
     25: [
-      { speaker: "NURSE", text: "Take what's left in my pack... you'll need it underground." },
-      { speaker: "NURSE", text: "Don't stop until you hear his voice again." },
+      { speaker: "NURSE", voice: "boss_death_25_0", text: "Take what's left in my pack... you'll need it underground." },
+      { speaker: "NURSE", voice: "boss_death_25_1", text: "Don't stop until you hear his voice again." },
     ],
     30: [
-      { speaker: "ENGINEER", text: "The surface hatch is clear... I'm finally free." },
-      { speaker: "ENGINEER", text: "Just a little further, father. He's still out there." },
+      { speaker: "ENGINEER", voice: "boss_death_30_0", text: "The surface hatch is clear... I'm finally free." },
+      { speaker: "ENGINEER", voice: "boss_death_30_1", text: "Just a little further, father. He's still out there." },
     ],
     35: [
-      { speaker: "SENTRY", text: "Good shot... take my reserve rounds." },
-      { speaker: "SENTRY", text: "The highway ramp is straight ahead. Bring him home." },
+      { speaker: "SENTRY", voice: "boss_death_35_0", text: "Good shot... take my reserve rounds." },
+      { speaker: "SENTRY", voice: "boss_death_35_1", text: "The highway ramp is straight ahead. Bring him home." },
     ],
     40: [
-      { speaker: "CAPTAIN", text: "I see the stars again... you beat it." },
-      { speaker: "CAPTAIN", text: "The North Shelter floodlights are just past Pinecrest. Go." },
+      { speaker: "CAPTAIN", voice: "boss_death_40_0", text: "I see the stars again... you beat it." },
+      { speaker: "CAPTAIN", voice: "boss_death_40_1", text: "The North Shelter floodlights are just past Pinecrest. Go." },
     ],
     45: [
-      { speaker: "SCOUT", text: "Five streets left... take every bullet I carried." },
-      { speaker: "SCOUT", text: "You're almost home. Finish this for both of us." },
+      { speaker: "SCOUT", voice: "boss_death_45_0", text: "Five streets left... take every bullet I carried." },
+      { speaker: "SCOUT", voice: "boss_death_45_1", text: "You're almost home. Finish this for both of us." },
     ],
     50: [
-      { speaker: "SURVIVOR", text: "...I was someone's father once, too." },
-      { speaker: "SURVIVOR", text: "Open the gate. Don't keep your boy waiting." },
+      { speaker: "SURVIVOR", voice: "boss_death_50_0", text: "...I was someone's father once, too." },
+      { speaker: "SURVIVOR", voice: "boss_death_50_1", text: "Open the gate. Don't keep your boy waiting." },
     ],
   };
 

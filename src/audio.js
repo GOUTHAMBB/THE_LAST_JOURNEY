@@ -35,12 +35,16 @@ TLJ.Audio = (function () {
     } catch (e) {}
   }
 
-  // Real CC0 music file mapping
+  // Real CC0 + Stable Audio 3 music file mapping
   const MUSIC_FILES = {
-    menu: "assets/audio/piano_loop.m4a",
-    station: "assets/audio/fallen_dawn.m4a",
+    menu: "assets/audio/intro_theme.m4a",
+    station: "assets/audio/intro_theme.m4a",
+    train_leaving: "assets/audio/train_leaving.m4a",
     companion: "assets/audio/piano_loop.m4a",
-    stage_complete: "assets/audio/piano_loop.m4a",
+    mother_news: "assets/audio/mother_news.m4a",
+    character_death: "assets/audio/character_death.m4a",
+    villain_defeat: "assets/audio/villain_defeat.m4a",
+    stage_complete: "assets/audio/stage_clear.m4a",
     exploration: "assets/audio/dark_ambience.mp3",
     combat: "assets/audio/dark_ambience.mp3",
     boss: "assets/audio/boss_battle.mp3",
@@ -57,6 +61,34 @@ TLJ.Audio = (function () {
   let musicEl = null;
   let musicFadeTimer = null;
   let pendingTrackPlay = false;
+  let currentVoiceEl = null;
+
+  function playVoice(key) {
+    stopVoice();
+    if (!hasHtmlAudio || !key || settings.muted) return false;
+    const vol = Math.max(0, Math.min(1, settings.master * (settings.dialogue || 0.75)));
+    if (vol <= 0.005) return false;
+    try {
+      const a = new Audio(`assets/audio/voices/${key}.m4a`);
+      a.volume = vol;
+      currentVoiceEl = a;
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function stopVoice() {
+    if (currentVoiceEl) {
+      try {
+        currentVoiceEl.pause();
+        currentVoiceEl.currentTime = 0;
+      } catch (e) {}
+      currentVoiceEl = null;
+    }
+  }
 
   function createSfxPool(name, src, size) {
     if (!hasHtmlAudio) return;
@@ -407,6 +439,8 @@ TLJ.Audio = (function () {
     getCurrentTrack,
     setMusic,
     fadeOutMusicForMoment,
+    playVoice,
+    stopVoice,
     MUSIC_FILES,
 
     shoot(tier = 0) {
@@ -495,6 +529,13 @@ TLJ.Audio = (function () {
     bossAppear() {
       playMutedZombieWebAudio("growl");
       playTone({ channel: "sfx", type: "sawtooth", freq: 88, endFreq: 42, duration: 0.55, gain: 0.24 });
+    },
+
+    bossTransform() {
+      // Dramatic rising mutation rumble during zombie-to-boss transformation
+      playTone({ channel: "sfx", type: "sawtooth", freq: 58, endFreq: 210, duration: 1.6, gain: 0.24, attack: 0.12 });
+      playTone({ channel: "sfx", type: "triangle", freq: 110, endFreq: 55, duration: 1.8, gain: 0.22, delay: 0.25, attack: 0.15 });
+      playNoise({ channel: "ambient", duration: 1.6, gain: 0.18, filterFreq: 380, delay: 0.1 });
     },
 
     bossWarning() {

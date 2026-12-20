@@ -60,13 +60,14 @@ TLJ.Companions = (function () {
         angle: 0,
         fireCooldown: 0,
         healCooldown: 0,
-        healMaxCooldown: 30,
+        healMaxCooldown: 20,
+        healBeam: null,
         hitFlash: 0,
         invulnTimer: 0,
         color: "#22d3ee",
         ring: "#cffafe",
         range: 255,
-        bulletDamage: 0.55,
+        bulletDamage: 0,
       };
       this.banterTimer = 14;
     }
@@ -176,18 +177,36 @@ TLJ.Companions = (function () {
 
     tryMedicalSupport(player, weaponSystem, onDialogue) {
       const e = this.elena;
-      if (!e.joined || !e.alive || e.healCooldown > 0) return false;
-      // Elena must manage her own health (needs > 2 HP) and only heals when player is low (<= 60% maxHp)
-      if (e.hp <= 2 || player.hp >= player.maxHp || player.hp > player.maxHp * 0.6) return false;
-      const healed = player.heal(1);
-      if (healed > 0) {
-        e.healCooldown = e.healMaxCooldown;
-        if (weaponSystem) weaponSystem.spawnImpact(player.x, player.y, "#4ade80", 10);
-        TLJ.Audio.pickup("health");
-        if (onDialogue) onDialogue("ELENA: \"Hold still—patched you up (+1 HP).\"", "elena");
-        return true;
+      if (!e.joined || !e.alive || e.healCooldown > 0 || e.hp <= 2) return false;
+
+      // Support healing BOTH the Hero and Ramon independently (without exceeding maxHp)
+      const heroInjured = player.hp < player.maxHp && player.hp <= player.maxHp * 0.75;
+      const ramonInjured = this.ramon.joined && this.ramon.alive && this.ramon.hp < this.ramon.maxHp && this.ramon.hp <= this.ramon.maxHp * 0.75;
+      if (!heroInjured && !ramonInjured) return false;
+
+      // Prioritize whoever has lower HP ratio
+      const heroRatio = player.hp / Math.max(1, player.maxHp);
+      const ramonRatio = ramonInjured ? (this.ramon.hp / Math.max(1, this.ramon.maxHp)) : 2;
+      const target = (ramonInjured && ramonRatio < heroRatio) ? this.ramon : player;
+      const isHero = target === player;
+
+      if (isHero) {
+        const healed = player.heal(1);
+        if (healed <= 0) return false;
+      } else {
+        target.hp = Math.min(target.maxHp, target.hp + 1);
       }
-      return false;
+
+      e.healCooldown = e.healMaxCooldown;
+      e.healBeam = { tx: target.x, ty: target.y, timer: 0.9, label: "+1 HP" };
+      e.angle = Math.atan2(target.y - e.y, target.x - e.x);
+      if (weaponSystem) weaponSystem.spawnImpact(target.x, target.y, "#4ade80", 14);
+      TLJ.Audio.pickup("health");
+      if (onDialogue) {
+        const who = isHero ? "you" : "Ramon";
+        onDialogue(`ELENA: "Hold still—patched ${who} up (+1 HP)."`, "elena");
+      }
+      return true;
     }
 
     update(dt, player, enemies, weaponSystem, map, flowField, onDialogue) {
@@ -265,13 +284,24 @@ TLJ.Companions = (function () {
 
         if (map && TLJ.Maps) TLJ.Maps.resolveCircleWalls(c, c.radius, map);
 
-        // Engage only nearby visible active threats (keeps player as ~70-80% primary damage dealer!)
+        // Update Elena's healing beam visual timer
+        if (c.healBeam) {
+          c.healBeam.timer -= dt;
+          if (c.healBeam.timer <= 0) c.healBeam = null;
+        }
+
+        // Elena is a dedicated HEALER — she never shoots or uses weapons
+        if (c.id === "elena") {
+          c.angle = Math.atan2(player.y - c.y, player.x - c.x);
+          continue;
+        }
+
+        // Ramon engages nearby visible active threats (keeps player as primary damage dealer)
         let target = null;
         let bestDist = c.range;
         for (let ei = 0; ei < enemies.length; ei++) {
           const e = enemies[ei];
           if (e.dead) continue;
-          // Do not needlessly aggro sleeping zombies far away
           if (e.state === "idle" && Math.hypot(e.x - player.x, e.y - player.y) > 190) continue;
           const d = Math.hypot(e.x - c.x, e.y - c.y);
           if (d >= bestDist) continue;
@@ -283,36 +313,20 @@ TLJ.Companions = (function () {
         if (target) {
           c.angle = Math.atan2(target.y - c.y, target.x - c.x);
           if (c.fireCooldown <= 0) {
-            const spread = c.id === "ramon" ? (Math.random() - 0.5) * 0.28 : (Math.random() - 0.5) * 0.18;
-            if (c.id === "ramon") {
-              c.fireCooldown = 1.55;
-              weaponSystem.spawnBullet({
-                x: c.x + Math.cos(c.angle) * 14,
-                y: c.y + Math.sin(c.angle) * 14,
-                angle: c.angle + spread,
-                speed: 560,
-                damage: c.bulletDamage, // 0.45 damage (needs multiple shots!)
-                radius: 3.3,
-                color: "#fde68a",
-                glow: "rgba(245, 158, 11, 0.55)",
-                fromCompanion: true,
-              });
-              TLJ.Audio.companionShoot(true);
-            } else {
-              c.fireCooldown = 1.85;
-              weaponSystem.spawnBullet({
-                x: c.x + Math.cos(c.angle) * 15,
-                y: c.y + Math.sin(c.angle) * 15,
-                angle: c.angle + spread,
-                speed: 680,
-                damage: c.bulletDamage, // 0.55 damage
-                radius: 3.5,
-                color: "#cffafe",
-                glow: "rgba(34, 211, 238, 0.65)",
-                fromCompanion: true,
-              });
-              TLJ.Audio.companionShoot(false);
-            }
+            const spread = (Math.random() - 0.5) * 0.28;
+            c.fireCooldown = 1.55;
+            weaponSystem.spawnBullet({
+              x: c.x + Math.cos(c.angle) * 14,
+              y: c.y + Math.sin(c.angle) * 14,
+              angle: c.angle + spread,
+              speed: 560,
+              damage: c.bulletDamage,
+              radius: 3.3,
+              color: "#fde68a",
+              glow: "rgba(245, 158, 11, 0.55)",
+              fromCompanion: true,
+            });
+            TLJ.Audio.companionShoot(true);
           }
         } else {
           c.angle = Math.atan2(player.y - c.y, player.x - c.x);

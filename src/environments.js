@@ -6,18 +6,18 @@ TLJ.Environments = (function () {
     {
       id: 0,
       name: "RAILWAY STATION & SURROUNDINGS",
-      bg: "#dce3ec",
-      gridLine: "rgba(15, 23, 42, 0.08)",
-      mapLine: "rgba(30, 41, 59, 0.18)",
-      wallFill: "#334155",
-      wallOuter: "#1e293b",
-      wallBorder: "#64748b",
-      wallCrack: "rgba(148, 163, 184, 0.22)",
+      bg: "#c8c0b0",
+      gridLine: "rgba(62, 54, 44, 0.1)",
+      mapLine: "rgba(62, 54, 44, 0.2)",
+      wallFill: "#7d4b3a",
+      wallOuter: "#5c5349",
+      wallBorder: "#2b211a",
+      wallCrack: "rgba(35, 25, 18, 0.26)",
       playerColor: "#0f172a",
-      playerAccent: "#3b82f6",
+      playerAccent: "#e07a5f",
       bulletColor: "#0284c7",
       bulletGlow: "rgba(2, 132, 199, 0.5)",
-      particleColor: "rgba(71, 85, 105, 0.22)",
+      particleColor: "rgba(92, 78, 62, 0.28)",
       isLight: true,
     },
     {
@@ -209,68 +209,161 @@ TLJ.Environments = (function () {
     ctx.fillStyle = env.bg;
     ctx.fillRect(0, 0, width, height);
 
-    // Territory-specific hand-drawn floor illustration (replaces plain grid)
+    // Territory-specific continuous hand-drawn terrain (no chessboard/grid-editor seams!)
     const tier = Math.floor((Math.max(1, stage) - 1) / 5);
-    const gridSize = TLJ.Maps ? TLJ.Maps.CELL : 80;
 
-    // Subtle organic floor tone variation across tiles
-    for (let x = 0; x < width; x += gridSize) {
-      for (let y = 0; y < height; y += gridSize) {
-        const hash = Math.abs(Math.sin(x * 12.9898 + y * 78.233)) % 1;
-        if (hash > 0.55) {
-          ctx.fillStyle = env.isLight ? "rgba(15, 23, 42, 0.032)" : "rgba(255, 255, 255, 0.025)";
-          ctx.fillRect(x, y, gridSize, gridSize);
-        } else if (hash < 0.25) {
-          ctx.fillStyle = env.isLight ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.09)";
-          ctx.fillRect(x, y, gridSize, gridSize);
-        }
-      }
+    // Subtle organic surface texture washes (soft broad patches, never grid-aligned squares)
+    ctx.save();
+    for (let i = 0; i < 18; i++) {
+      const px = ((Math.sin(i * 73.1 + stage * 11.7) * 0.5 + 0.5) * width);
+      const py = ((Math.cos(i * 41.3 + stage * 19.3) * 0.5 + 0.5) * height);
+      const r = 90 + (i % 5) * 44;
+      const g = ctx.createRadialGradient(px, py, 8, px, py, r);
+      const tint = env.isLight ? "rgba(71, 85, 105, 0.055)" : "rgba(0, 0, 0, 0.14)";
+      g.addColorStop(0, tint);
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Soft grout/paving seams
-    ctx.strokeStyle = env.gridLine;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x <= width; x += gridSize) {
-      ctx.moveTo(x, 0); ctx.lineTo(x, height);
+    // Scattered fine surface grit / pebbles / weathering specks
+    ctx.fillStyle = env.isLight ? "rgba(30, 41, 59, 0.08)" : "rgba(255, 255, 255, 0.035)";
+    for (let i = 0; i < 95; i++) {
+      const gx = ((Math.sin(i * 19.7 + stage * 7.3) * 0.5 + 0.5) * width);
+      const gy = ((Math.cos(i * 29.1 + stage * 13.1) * 0.5 + 0.5) * height);
+      ctx.fillRect(gx, gy, (i % 3) + 1.2, (i % 2) + 1.2);
     }
-    for (let y = 0; y <= height; y += gridSize) {
-      ctx.moveTo(0, y); ctx.lineTo(width, y);
-    }
-    ctx.stroke();
+    ctx.restore();
 
     // Territory landmarks painted beneath characters & walls
     ctx.save();
     if (tier === 0) {
-      // Railway Station: steel rail tracks + wooden sleepers + yellow platform line
-      ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
-      ctx.fillRect(0, height * 0.43, width, 102);
-      ctx.fillStyle = "rgba(120, 53, 15, 0.22)";
-      for (let sx = 16; sx < width; sx += 36) {
-        ctx.fillRect(sx, height * 0.45, 10, 74);
+      // Concrete platform slabs flanking the slim railway corridor
+      ctx.fillStyle = "#cfc8ba";
+      ctx.fillRect(0, height * 0.34, width, height * 0.115);
+      ctx.fillStyle = "#bfb7a8";
+      ctx.fillRect(0, height * 0.545, width, height * 0.115);
+
+      // Subtle concrete expansion joints on platforms
+      ctx.strokeStyle = "rgba(82, 73, 62, 0.16)";
+      ctx.lineWidth = 1;
+      for (let jx = 80; jx < width; jx += 120) {
+        ctx.beginPath();
+        ctx.moveTo(jx, height * 0.34); ctx.lineTo(jx, height * 0.45);
+        ctx.moveTo(jx, height * 0.55); ctx.lineTo(jx, height * 0.66);
+        ctx.stroke();
       }
-      ctx.strokeStyle = "rgba(71, 85, 105, 0.5)";
-      ctx.lineWidth = 3;
+
+      // Slimmer asphalt parking lot (lower band: 22% height instead of 28%)
+      ctx.fillStyle = "#484d54";
+      ctx.fillRect(0, height * 0.78, width, height * 0.22);
+      // Slimmer connecting asphalt road (70px wide instead of 128px)
+      ctx.fillStyle = "#4e535b";
+      ctx.fillRect(width * 0.64, 0, 70, height * 0.45);
+      // Sidewalk kerbs along connecting road
+      ctx.fillStyle = "#aba395";
+      ctx.fillRect(width * 0.64 - 6, 0, 6, height * 0.45);
+      ctx.fillRect(width * 0.64 + 70, 0, 6, height * 0.45);
+      // Platform kerb along parking lot
+      ctx.fillStyle = "#9e9687";
+      ctx.fillRect(0, height * 0.78 - 4, width, 5);
+
+      // Proportional zebra crosswalk across connecting road
+      ctx.fillStyle = "rgba(241, 245, 249, 0.55)";
+      for (let zx = 0; zx < 4; zx++) {
+        ctx.fillRect(width * 0.64 + 8 + zx * 15, height * 0.33, 9, 20);
+      }
+
+      // Painted parking space lines (weathered white)
+      ctx.strokeStyle = "rgba(236, 232, 222, 0.45)";
+      ctx.lineWidth = 2;
+      for (let px = 110; px < width - 100; px += 66) {
+        ctx.beginPath();
+        ctx.moveTo(px, height * 0.795);
+        ctx.lineTo(px, height * 0.89);
+        ctx.stroke();
+      }
+      // Dashed amber road centerline along lower roadway
+      ctx.setLineDash([16, 14]);
+      ctx.strokeStyle = "rgba(234, 179, 8, 0.68)";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(0, height * 0.465); ctx.lineTo(width, height * 0.465);
-      ctx.moveTo(0, height * 0.535); ctx.lineTo(width, height * 0.535);
+      ctx.moveTo(0, height * 0.925);
+      ctx.lineTo(width, height * 0.925);
       ctx.stroke();
-      ctx.strokeStyle = "rgba(234, 179, 8, 0.55)";
-      ctx.lineWidth = 3;
+      ctx.setLineDash([]);
+
+      // Overgrown mossy tufts near kerbs and platform edges
+      ctx.fillStyle = "rgba(77, 102, 48, 0.36)";
+      for (let gx = 96; gx < width - 90; gx += 165) {
+        ctx.beginPath();
+        ctx.ellipse(gx, height * 0.78, 14, 4, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(gx + 54, height * 0.34, 12, 3.5, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Slimmer realistic railway track bed (58px tall instead of 112px!)
+      const trackTop = height * 0.46;
+      const trackH = 58;
+      ctx.fillStyle = "#5c554c";
+      ctx.fillRect(0, trackTop, width, trackH);
+      // Multi-tone gravel pebbles along the ballast bed
+      for (let gi = 0; gi < 180; gi++) {
+        const bx = ((gi * 73) % width);
+        const by = trackTop + 3 + ((gi * 37) % (trackH - 6));
+        ctx.fillStyle = gi % 3 === 0 ? "rgba(180, 172, 158, 0.35)" : gi % 2 === 0 ? "rgba(38, 33, 28, 0.45)" : "rgba(120, 110, 96, 0.4)";
+        ctx.fillRect(bx, by, 2.5, 2);
+      }
+
+      // Weathered timber sleepers
+      for (let sx = 10; sx < width; sx += 22) {
+        ctx.fillStyle = "#4d3321";
+        ctx.fillRect(sx, trackTop + 9, 8, 40);
+        ctx.fillStyle = "#2b2520";
+        ctx.fillRect(sx + 1, trackTop + 14, 6, 5);
+        ctx.fillRect(sx + 1, trackTop + 39, 6, 5);
+      }
+
+      // Twin steel rails (26px gauge) with bright specular top sheen
+      ctx.strokeStyle = "#3f3a36";
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(0, height * 0.42); ctx.lineTo(width, height * 0.42);
-      ctx.moveTo(0, height * 0.58); ctx.lineTo(width, height * 0.58);
+      ctx.moveTo(0, trackTop + 16); ctx.lineTo(width, trackTop + 16);
+      ctx.moveTo(0, trackTop + 42); ctx.lineTo(width, trackTop + 42);
       ctx.stroke();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, trackTop + 15); ctx.lineTo(width, trackTop + 15);
+      ctx.moveTo(0, trackTop + 41); ctx.lineTo(width, trackTop + 41);
+      ctx.stroke();
+
+      // Tactile yellow platform safety edge stripes
+      ctx.fillStyle = "#d99b1e";
+      ctx.fillRect(0, trackTop - 5, width, 5);
+      ctx.fillRect(0, trackTop + trackH, width, 5);
+      ctx.fillStyle = "rgba(43, 33, 26, 0.25)";
+      for (let hx = 10; hx < width; hx += 18) {
+        ctx.fillRect(hx, trackTop - 3, 6, 2);
+        ctx.fillRect(hx, trackTop + trackH + 1, 6, 2);
+      }
     } else if (tier === 1) {
-      // Residential: cracked asphalt road + dashed center line + crosswalk + green grass patches
-      ctx.fillStyle = "rgba(101, 163, 13, 0.12)";
-      ctx.fillRect(0, 0, width, height * 0.28);
-      ctx.fillRect(0, height * 0.72, width, height * 0.28);
-      ctx.fillStyle = "rgba(30, 41, 59, 0.18)";
-      ctx.fillRect(0, height * 0.36, width, height * 0.28);
-      ctx.strokeStyle = "rgba(248, 250, 252, 0.4)";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([28, 22]);
+      // Residential: slimmer 76px cracked asphalt road with sidewalks & grass yards
+      ctx.fillStyle = "rgba(101, 163, 13, 0.16)";
+      ctx.fillRect(0, 0, width, height * 0.43);
+      ctx.fillRect(0, height * 0.57, width, height * 0.43);
+      ctx.fillStyle = "#aba395";
+      ctx.fillRect(0, height * 0.44 - 6, width, 6);
+      ctx.fillRect(0, height * 0.56, width, 6);
+      ctx.fillStyle = "rgba(30, 41, 59, 0.28)";
+      ctx.fillRect(0, height * 0.44, width, height * 0.12);
+      ctx.strokeStyle = "rgba(248, 250, 252, 0.45)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([22, 18]);
       ctx.beginPath(); ctx.moveTo(0, height * 0.5); ctx.lineTo(width, height * 0.5); ctx.stroke();
       ctx.setLineDash([]);
     } else if (tier === 2) {
