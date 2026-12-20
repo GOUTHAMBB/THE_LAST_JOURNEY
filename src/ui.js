@@ -1196,7 +1196,7 @@ TLJ.UI = (function () {
       const fX = 275;
       const fY = h - 108;
       drawStandingCharacter(ctx, fX, fY, "father", -1, t, true, false);
-      drawSpeechBubble(ctx, 370, h - 130, 250, fX + 14, fY - 22, "FATHER", "Zombies in the back car! Lock the door!", "#dc2626");
+      drawSpeechBubble(ctx, 320, 26, 290, fX + 14, fY - 22, "FATHER", "Zombies in the back car! Lock the door!", "#dc2626");
     } else if (id === "phone_son") {
       // Train rolling away; Son calls Father from the train window
       const fX = 140;
@@ -1253,13 +1253,13 @@ TLJ.UI = (function () {
         ctx.restore();
       }
 
-      drawSpeechBubble(ctx, 210, 44, 320, fX + 14, fY - 22 + crouchY, "FATHER", "Don't worry, son. I'll be there. I promise.", "#d97706");
+      drawSpeechBubble(ctx, 220, 78, 330, fX + 14, fY - 22 + crouchY, "FATHER", "Don't worry, son. I'll be there. I promise.", "#d97706");
 
       if (t > 2.3) {
         ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
         ctx.font = "700 11px -apple-system, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("SIGNAL LOST", w / 2, 34);
+        ctx.fillText("SIGNAL LOST", w / 2, 26);
       }
     }
   }
