@@ -197,6 +197,7 @@ html, body {
 /* ================= END-OF-FILE MOBILE LANDSCAPE CASCADE OVERRIDE ================= */
 @media (pointer: coarse), (max-width: 900px) {
   .hud-top-left,
+  .hud-top-right .journey-map,
   .hud-top-right .journey-card,
   .journey-tracker,
   .hud-bottom-right,
@@ -322,6 +323,7 @@ html, body {
     margin-top: 6px !important;
   }
 }
+@media (pointer: coarse), (max-width: 900px) {
   .overlay-screen {
     overflow-y: auto;
     align-items: flex-start;
@@ -1577,5 +1579,57 @@ html, body {
   }
   .journey-map {
     width: 100%;
+  }
+}
+
+/* Final cascade override: keep mobile landscape HUD clean & compact */
+@media (pointer: coarse), (max-width: 900px) {
+  .mobile-controls {
+    display: flex !important;
+  }
+  .hud-top-left,
+  .hud-top-right .journey-map,
+  .abilities-panel,
+  #btn-hud-map {
+    display: none !important;
+  }
+  .hud-top {
+    flex-direction: row !important;
+    justify-content: flex-end !important;
+    align-items: flex-start !important;
+    width: 100% !important;
+  }
+  .bottom-left-stack {
+    position: fixed !important;
+    top: 8px !important;
+    left: 10px !important;
+    bottom: auto !important;
+    right: auto !important;
+    z-index: 25 !important;
+  }
+  .player-health-panel {
+    width: 148px !important;
+    min-width: 0 !important;
+    padding: 5px 8px !important;
+    border-radius: 8px !important;
+    background: rgba(8, 12, 18, 0.72) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+  .player-health-panel .health-header,
+  .player-health-panel .ammo-label {
+    display: none !important;
+  }
+  .player-health-panel .health-bar-outer {
+    width: 100% !important;
+    height: 7px !important;
+    margin: 0 !important;
+  }
+  .player-health-panel .ammo-row {
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    justify-content: flex-start !important;
   }
 }
