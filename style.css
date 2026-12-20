@@ -170,22 +170,54 @@ html, body {
     top: 8px;
     left: 10px;
     bottom: auto;
-    min-width: 140px;
-    padding: 4px 8px;
+    right: auto;
+    width: 148px;
+    min-width: 0;
+    padding: 5px 8px;
     border-radius: 8px;
-    background: rgba(8, 12, 18, 0.58);
+    background: rgba(8, 12, 18, 0.72);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 25;
   }
   .hud-bottom-left .health-label,
   .hud-bottom-left .ammo-row span:first-child {
     display: none;
   }
   .hud-bottom-left .health-bar-bg {
+    width: 100%;
     height: 7px;
-    margin: 0 0 3px;
+    margin: 0;
   }
   .hud-bottom-left .ammo-row {
     font-size: 10px;
+    line-height: 1.2;
     margin: 0;
+    text-align: left;
+  }
+  .overlay-screen {
+    overflow-y: auto;
+    align-items: flex-start;
+    padding: 12px;
+  }
+  .menu-card,
+  .modal-card,
+  .victory-card,
+  .intro-card {
+    padding: 14px 16px;
+    margin: auto;
+    max-height: none;
+  }
+  #introCanvas {
+    max-height: 46vh;
+    width: 100%;
+    object-fit: contain;
+  }
+  #btn-skip-intro {
+    position: sticky;
+    bottom: 6px;
+    z-index: 30;
   }
 }
 
