@@ -26,3 +26,7 @@ All building and environmental prop `.webp` sprites in `assets/buildings/` and `
 
 ### Copied Prop Sprites (`assets/props/`)
 `bus.webp`, `handcart.webp`, `oak-autumn.webp`, `pine-summer.webp`, `rubble.webp`, `streetlamp.webp`, `truck.webp`.
+
+## Generated Music & Voice-Over Audio
+- **Music Tracks (`assets/audio/`):** `intro_theme.m4a`, `train_leaving.m4a`, `character_death.m4a`, `villain_defeat.m4a`, `stage_clear.m4a`, `mother_news.m4a` — generated for this project and compressed to `.m4a`.
+- **Voice-Over Clips (`assets/audio/voices/`):** `75` `.m4a` character, companion, boss, and reunion dialogue clips generated with **Kokoro (82M)** (Apache-2.0 licensed TTS model).

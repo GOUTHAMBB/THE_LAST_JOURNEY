@@ -1,5 +1,7 @@
 # THE LAST JOURNEY
 
+> **Play Live:** https://gouthambb.github.io/THE_LAST_JOURNEY/
+
 A story-driven **2D top-down zombie survival shooter** built with HTML5 Canvas and vanilla JavaScript — featuring a **50-stage single-player campaign** and a **PvPvE Ruined City Arena** mode.
 
 ---
@@ -97,4 +99,4 @@ Then open **http://localhost:8766** in your browser.
 
 ## Credits & License
 
-All bundled external audio and `.webp` prop sprites are licensed under **CC0 1.0 Universal (Public Domain)**. See [ASSET_CREDITS.md](ASSET_CREDITS.md) for full source URLs and creator credits.
+Licensed under the [MIT License](LICENSE). All bundled external audio and `.webp` prop sprites are credited in [ASSET_CREDITS.md](ASSET_CREDITS.md).

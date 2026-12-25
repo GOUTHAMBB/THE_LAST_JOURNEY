@@ -12,6 +12,12 @@ THE_LAST_JOURNEY/
 ├── style.css               # Desktop & mobile responsive styles, HUD, overlays, portrait-lock screen
 ├── ASSET_CREDITS.md        # CC0 1.0 attribution for bundled audio & prop sprites
 ├── AGENT.md                # This handoff guide
+├── README.md               # Public project overview, controls & GitHub Pages link
+├── LICENSE                 # MIT License
+├── .github/workflows/
+│   └── ci-deploy.yml       # JS/JSON/asset validation CI + GitHub Pages auto-deploy
+├── data/arenas/
+│   └── ruined_city.json    # Data-driven 2560x1920 PvPvE Ruined City Arena config
 ├── assets/
 │   ├── audio/              # Background music (.m4a/.mp3), SFX (.wav), and 75 Kokoro voice clips (voices/)
 │   └── props/              # CC0 .webp environmental prop sprites (oak-autumn, pine-summer, handcart, truck, bus, rubble, streetlamp)
@@ -20,8 +26,12 @@ THE_LAST_JOURNEY/
     ├── save.js             # LocalStorage save/load (stage, HP, ammo, inventory, companion state)
     ├── story.js            # 50 stage names, clues, story notes, intro/cutscene/boss/reunion scripts
     ├── maps.js             # 1280x720 (16x9 @ 80px) procedural map generator, rigid walls, solid props, BFS flowfield
+    ├── camera.js           # Follow camera with smooth lerp, clamping, screenToWorld() & spatial culling
+    ├── arena.js            # Data-driven PvP Arena loader & dusk renderer (file:// fallback included)
+    ├── arena_entities.js   # Object-pooled Sprinter/Brute/Spitter zombies, acid pools & video overlay hook
+    ├── arena_pvp.js        # AI rival squads, 6 skills (Q/E/3/4/5/6), pickups, scoreboard, minimap & kill feed
     ├── environments.js     # 10 territory themes (5 stages each), continuous ground/track/road rendering
-    ├── weapons.js          # Projectiles, muzzle/impact particles, bullet vs wall & solid prop collision
+    ├── weapons.js          # Swept segment-vs-AABB & segment-vs-circle bullet collisions, impact particles
     ├── art.js              # Hand-drawn 2D canvas renderer (Father, Ramon, Elena, zombies, bosses, buildings, props, exits)
     ├── player.js           # Father movement, aiming, shooting, 50-bullet start, Shield (Q) & Crusher (E)
     ├── companions.js       # Ramon (combat support) & Elena (dedicated healer — no weapon)
