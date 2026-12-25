@@ -400,13 +400,23 @@ TLJ.Maps = (function () {
       }
     }
 
-    // World outer safety clamp
-    entity.x = Math.max(CELL + radius, Math.min(WORLD_W - CELL - radius, entity.x));
-    entity.y = Math.max(CELL + radius, Math.min(WORLD_H - CELL - radius, entity.y));
+    // World outer safety clamp (supports both 1280x720 campaign and larger PvP arenas)
+    const maxW = map.worldW || WORLD_W;
+    const maxH = map.worldH || WORLD_H;
+    const pad = map.cellSize || CELL;
+    entity.x = Math.max(pad + radius, Math.min(maxW - pad - radius, entity.x));
+    entity.y = Math.max(pad + radius, Math.min(maxH - pad - radius, entity.y));
   }
 
   function pointInWall(x, y, map) {
     if (!map) return false;
+    if (map.isArena && map.walls) {
+      for (let i = 0; i < map.walls.length; i++) {
+        const w = map.walls[i];
+        if (x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h) return true;
+      }
+      return false;
+    }
     const c = Math.floor(x / CELL);
     const r = Math.floor(y / CELL);
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return true;

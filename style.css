@@ -1633,3 +1633,11 @@ html, body {
     justify-content: flex-start !important;
   }
 }
+
+/* PvP Arena Mode: hide campaign-only DOM cards so Tactical Canvas HUD stays unobstructed */
+body.arena-mode .hud-top-left,
+body.arena-mode .hud-top-right .journey-map,
+body.arena-mode .abilities-panel,
+body.arena-mode #btn-hud-map {
+  display: none !important;
+}

@@ -1,0 +1,105 @@
+{
+  "id": "ruined_city",
+  "name": "RUINED CITY — DUSK INTERSECTION",
+  "worldW": 2560,
+  "worldH": 1920,
+  "cellSize": 80,
+  "cols": 32,
+  "rows": 24,
+  "palette": {
+    "asphalt": "#26292E",
+    "asphaltDark": "#1c1f24",
+    "sidewalk": "#3d424a",
+    "barricade": "#5A5E63",
+    "barricadeTop": "#767b82",
+    "buildingRoof": "#32363d",
+    "buildingWall": "#434852",
+    "roadLine": "rgba(234, 179, 8, 0.45)",
+    "flare": "#FF3B30",
+    "fogTint": "rgba(22, 26, 36, 0.22)"
+  },
+  "roads": [
+    { "x": 1040, "y": 80, "w": 480, "h": 1760, "dir": "v" },
+    { "x": 80, "y": 720, "w": 2400, "h": 480, "dir": "h" }
+  ],
+  "buildings": [
+    { "id": "nw_tower", "x": 360, "y": 240, "w": 360, "h": 240, "label": "APARTMENTS" },
+    { "id": "nw_shop", "x": 780, "y": 360, "w": 200, "h": 220, "label": "PHARMACY" },
+    { "id": "ne_office", "x": 1840, "y": 240, "w": 360, "h": 240, "label": "OFFICES" },
+    { "id": "ne_clinic", "x": 1580, "y": 360, "w": 200, "h": 220, "label": "CLINIC" },
+    { "id": "sw_depot", "x": 360, "y": 1440, "w": 360, "h": 240, "label": "WAREHOUSE" },
+    { "id": "sw_cafe", "x": 780, "y": 1340, "w": 200, "h": 220, "label": "DINER" },
+    { "id": "se_market", "x": 1840, "y": 1440, "w": 360, "h": 240, "label": "MARKET" },
+    { "id": "se_garage", "x": 1580, "y": 1340, "w": 200, "h": 220, "label": "GARAGE" }
+  ],
+  "barricades": [
+    { "x": 280, "y": 200, "w": 16, "h": 120 },
+    { "x": 180, "y": 340, "w": 120, "h": 18 },
+    { "x": 2264, "y": 200, "w": 16, "h": 120 },
+    { "x": 2260, "y": 340, "w": 120, "h": 18 },
+    { "x": 280, "y": 1600, "w": 16, "h": 120 },
+    { "x": 180, "y": 1562, "w": 120, "h": 18 },
+    { "x": 2264, "y": 1600, "w": 16, "h": 120 },
+    { "x": 2260, "y": 1562, "w": 120, "h": 18 },
+    { "x": 1080, "y": 640, "w": 120, "h": 22 },
+    { "x": 1360, "y": 640, "w": 120, "h": 22 },
+    { "x": 1080, "y": 1258, "w": 120, "h": 22 },
+    { "x": 1360, "y": 1258, "w": 120, "h": 22 },
+    { "x": 960, "y": 820, "w": 22, "h": 110 },
+    { "x": 960, "y": 990, "w": 22, "h": 110 },
+    { "x": 1578, "y": 820, "w": 22, "h": 110 },
+    { "x": 1578, "y": 990, "w": 22, "h": 110 },
+    { "x": 1220, "y": 948, "w": 120, "h": 24 }
+  ],
+  "props": [
+    { "kind": "car", "sprite": "bus", "x": 1140, "y": 815, "rot": 0.12, "size": 92, "colRadius": 30, "solid": true },
+    { "kind": "car", "sprite": "bus", "x": 1430, "y": 1110, "rot": -0.08, "size": 92, "colRadius": 30, "solid": true },
+    { "kind": "car", "sprite": "truck", "x": 760, "y": 830, "rot": 0.05, "size": 74, "colRadius": 24, "solid": true },
+    { "kind": "car", "sprite": "truck", "x": 1820, "y": 1090, "rot": -0.06, "size": 74, "colRadius": 24, "solid": true },
+    { "kind": "car", "sprite": "truck", "x": 1290, "y": 480, "rot": 1.5, "size": 72, "colRadius": 24, "solid": true },
+    { "kind": "car", "sprite": "truck", "x": 1270, "y": 1460, "rot": -1.52, "size": 72, "colRadius": 24, "solid": true },
+    { "kind": "crate", "sprite": "handcart", "x": 620, "y": 600, "rot": 0.4, "size": 46, "colRadius": 14, "solid": true },
+    { "kind": "crate", "sprite": "handcart", "x": 1960, "y": 1310, "rot": -0.3, "size": 46, "colRadius": 14, "solid": true },
+    { "kind": "rubble", "sprite": "rubble", "x": 920, "y": 620, "rot": 0.2, "size": 44, "colRadius": 14, "solid": true },
+    { "kind": "rubble", "sprite": "rubble", "x": 1650, "y": 630, "rot": 1.1, "size": 44, "colRadius": 14, "solid": true },
+    { "kind": "rubble", "sprite": "rubble", "x": 900, "y": 1290, "rot": 0.8, "size": 44, "colRadius": 14, "solid": true },
+    { "kind": "rubble", "sprite": "rubble", "x": 1660, "y": 1280, "rot": 2.0, "size": 44, "colRadius": 14, "solid": true },
+    { "kind": "tree", "sprite": "oak-autumn", "x": 220, "y": 540, "rot": 0, "size": 68, "colRadius": 11, "solid": true },
+    { "kind": "tree", "sprite": "pine-summer", "x": 240, "y": 1320, "rot": 0, "size": 66, "colRadius": 11, "solid": true },
+    { "kind": "tree", "sprite": "oak-autumn", "x": 2340, "y": 560, "rot": 0, "size": 68, "colRadius": 11, "solid": true },
+    { "kind": "tree", "sprite": "pine-summer", "x": 2320, "y": 1340, "rot": 0, "size": 66, "colRadius": 11, "solid": true }
+  ],
+  "spawnZones": [
+    { "id": "spawn_nw", "teamId": 0, "label": "SQUAD ALPHA (NW)", "x": 180, "y": 180, "color": "#38bdf8" },
+    { "id": "spawn_ne", "teamId": 1, "label": "SQUAD BRAVO (NE)", "x": 2380, "y": 180, "color": "#f97316" },
+    { "id": "spawn_sw", "teamId": 2, "label": "SQUAD CHARLIE (SW)", "x": 180, "y": 1740, "color": "#22c55e" },
+    { "id": "spawn_se", "teamId": 3, "label": "SQUAD DELTA (SE)", "x": 2380, "y": 1740, "color": "#c084fc" }
+  ],
+  "zombieSpawns": [
+    { "x": 1280, "y": 140 },
+    { "x": 1280, "y": 1780 },
+    { "x": 140, "y": 960 },
+    { "x": 2420, "y": 960 },
+    { "x": 640, "y": 140 },
+    { "x": 1920, "y": 140 },
+    { "x": 640, "y": 1780 },
+    { "x": 1920, "y": 1780 }
+  ],
+  "objectives": [
+    { "id": "drop_center", "label": "ALPHA DROP", "x": 1280, "y": 840, "radius": 68 },
+    { "id": "drop_west", "label": "WEST DROP", "x": 1120, "y": 1030, "radius": 62 },
+    { "id": "drop_east", "label": "EAST DROP", "x": 1440, "y": 1030, "radius": 62 }
+  ],
+  "lights": [
+    { "x": 1020, "y": 700, "r": 180, "color": "rgba(255, 196, 110, 0.22)" },
+    { "x": 1540, "y": 700, "r": 180, "color": "rgba(255, 196, 110, 0.22)" },
+    { "x": 1020, "y": 1220, "r": 180, "color": "rgba(255, 196, 110, 0.22)" },
+    { "x": 1540, "y": 1220, "r": 180, "color": "rgba(255, 196, 110, 0.22)" },
+    { "x": 180, "y": 180, "r": 160, "color": "rgba(56, 189, 248, 0.12)" },
+    { "x": 2380, "y": 180, "r": 160, "color": "rgba(249, 115, 22, 0.12)" },
+    { "x": 180, "y": 1740, "r": 160, "color": "rgba(34, 197, 94, 0.12)" },
+    { "x": 2380, "y": 1740, "r": 160, "color": "rgba(192, 132, 252, 0.12)" },
+    { "x": 760, "y": 830, "r": 150, "color": "rgba(255, 120, 40, 0.18)" },
+    { "x": 1820, "y": 1090, "r": 150, "color": "rgba(255, 120, 40, 0.18)" }
+  ]
+}

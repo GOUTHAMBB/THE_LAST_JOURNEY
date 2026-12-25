@@ -351,6 +351,26 @@ TLJ.Environments = (function () {
         ctx.fillRect(hx, trackTop - 3, 6, 2);
         ctx.fillRect(hx, trackTop + trackH + 1, 6, 2);
       }
+
+      // Warm amber platform station lantern pools (gives immediate Stage 1-5 depth!)
+      const lampXs = [200, 480, 760, 1040];
+      for (let li = 0; li < lampXs.length; li++) {
+        const lx = lampXs[li];
+        const flicker = 0.88 + Math.sin(time * 3.1 + li * 2) * 0.12;
+        [height * 0.37, height * 0.63].forEach((ly) => {
+          const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, 110);
+          lg.addColorStop(0, `rgba(255, 204, 118, ${0.26 * flicker})`);
+          lg.addColorStop(1, "rgba(255, 204, 118, 0)");
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(lx, ly, 110, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+      // Subtle painted platform number stencils
+      ctx.fillStyle = "rgba(43, 33, 26, 0.32)";
+      ctx.font = "800 11px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("PLATFORM 1", width * 0.22, height * 0.405);
+      ctx.fillText("PLATFORM 2", width * 0.22, height * 0.605);
     } else if (tier === 1) {
       // Residential: slimmer 76px cracked asphalt road with sidewalks & grass yards
       ctx.fillStyle = "rgba(101, 163, 13, 0.16)";
@@ -371,11 +391,17 @@ TLJ.Environments = (function () {
       ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
       ctx.fillRect(width * 0.41, 0, width * 0.18, height);
       ctx.fillRect(0, height * 0.38, width, height * 0.24);
+      // Crosswalk bars + warm corner streetlamp pools
       ctx.fillStyle = "rgba(248, 250, 252, 0.22)";
       for (let cw = 0; cw < 6; cw++) {
         ctx.fillRect(width * 0.42 + cw * 36, height * 0.33, 20, 26);
         ctx.fillRect(width * 0.42 + cw * 36, height * 0.63, 20, 26);
       }
+      [[width * 0.39, height * 0.36], [width * 0.61, height * 0.36], [width * 0.39, height * 0.64], [width * 0.61, height * 0.64]].forEach(([sx, sy]) => {
+        const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, 95);
+        sg.addColorStop(0, "rgba(255, 200, 120, 0.24)"); sg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 95, 0, Math.PI * 2); ctx.fill();
+      });
     } else if (tier === 3) {
       // Industrial: hazard stripes & heavy oil puddles
       ctx.fillStyle = "rgba(234, 179, 8, 0.1)";
@@ -401,36 +427,64 @@ TLJ.Environments = (function () {
       ctx.moveTo(0, height * 0.46 + 54); ctx.lineTo(width, height * 0.46 + 54);
       ctx.stroke();
     } else if (tier === 6) {
-      // Military checkpoint: faint circular tactical marking
-      ctx.strokeStyle = "rgba(163, 230, 53, 0.15)";
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(width / 2, height / 2, 120, 0, Math.PI * 2); ctx.stroke();
+      // Military checkpoint: helipad "H" ring, painted checkpoint lanes & amber floodlights
+      ctx.strokeStyle = "rgba(163, 230, 53, 0.24)";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(width / 2, height / 2, 118, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(163, 230, 53, 0.14)";
+      ctx.fillRect(width / 2 - 36, height / 2 - 48, 14, 96);
+      ctx.fillRect(width / 2 + 22, height / 2 - 48, 14, 96);
+      ctx.fillRect(width / 2 - 36, height / 2 - 7, 72, 14);
+      const fl = ctx.createRadialGradient(width * 0.25, height * 0.5, 10, width * 0.25, height * 0.5, 220);
+      fl.addColorStop(0, "rgba(250, 204, 21, 0.14)"); fl.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fl; ctx.fillRect(0, 0, width, height);
     } else if (tier === 7) {
-      // Destroyed Highway: double dashed yellow lane lines
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.25)";
+      // Destroyed Highway: dark asphalt shoulders, concrete median & double dashed yellow lanes
+      ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+      ctx.fillRect(0, height * 0.16, width, height * 0.68);
+      ctx.fillStyle = "rgba(100, 116, 139, 0.35)";
+      ctx.fillRect(0, height * 0.485, width, 22);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.38)";
       ctx.lineWidth = 3;
       ctx.setLineDash([34, 24]);
       ctx.beginPath();
-      ctx.moveTo(0, height * 0.34); ctx.lineTo(width, height * 0.34);
-      ctx.moveTo(0, height * 0.66); ctx.lineTo(width, height * 0.66);
+      ctx.moveTo(0, height * 0.33); ctx.lineTo(width, height * 0.33);
+      ctx.moveTo(0, height * 0.67); ctx.lineTo(width, height * 0.67);
       ctx.stroke();
       ctx.setLineDash([]);
     } else if (tier === 8) {
-      // Outskirts: dirt trail & dry grass patches
-      ctx.fillStyle = "rgba(239, 68, 68, 0.06)";
-      ctx.fillRect(0, height * 0.4, width, height * 0.2);
+      // Outskirts / Rural: worn dirt road, dry grass verges & warm dusk light
+      ctx.fillStyle = "rgba(92, 68, 44, 0.26)";
+      ctx.fillRect(0, height * 0.38, width, height * 0.24);
+      ctx.fillStyle = "rgba(63, 98, 18, 0.14)";
+      ctx.fillRect(0, 0, width, height * 0.36);
+      ctx.fillRect(0, height * 0.64, width, height * 0.36);
+      const dusk = ctx.createRadialGradient(width * 0.8, height * 0.5, 20, width * 0.8, height * 0.5, 360);
+      dusk.addColorStop(0, "rgba(251, 146, 60, 0.14)"); dusk.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = dusk; ctx.fillRect(0, 0, width, height);
     } else {
-      // Final Safe-Zone: sweeping soft searchlight beams!
+      // Final Safe-Zone: dual sweeping soft searchlight beams & pulsing beacon
       const sweep = Math.sin(time * 0.6) * 0.32;
+      ctx.save();
       ctx.translate(width / 2, height / 2);
       ctx.rotate(sweep);
       const beam = ctx.createLinearGradient(0, 0, 520, 0);
-      beam.addColorStop(0, "rgba(251, 113, 133, 0.16)");
+      beam.addColorStop(0, "rgba(251, 113, 133, 0.2)");
       beam.addColorStop(1, "rgba(251, 113, 133, 0)");
       ctx.fillStyle = beam;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 540, -0.18, 0.18); ctx.closePath(); ctx.fill();
+      ctx.rotate(Math.PI);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 540, -0.15, 0.15); ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
+
+    // Soft atmospheric vignette framing all 50 campaign stages
+    const vg = ctx.createRadialGradient(width / 2, height / 2, height * 0.34, width / 2, height / 2, Math.max(width, height) * 0.72);
+    vg.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vg.addColorStop(1, env.isLight ? "rgba(24, 20, 14, 0.22)" : "rgba(5, 7, 12, 0.44)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, width, height);
 
     // Subtle ambient atmospheric particles
     ctx.fillStyle = env.particleColor;

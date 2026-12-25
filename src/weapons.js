@@ -25,6 +25,8 @@ TLJ.Weapons = (function () {
       glow = "rgba(56, 189, 248, 0.7)",
       isCrusher = false,
       pierce = 0,
+      ownerId = "player_0",
+      teamId = 0,
     }) {
       this.bullets.push({
         x,
@@ -38,6 +40,8 @@ TLJ.Weapons = (function () {
         glow,
         isCrusher,
         pierce,
+        ownerId,
+        teamId,
         hitIds: new Set(),
         life: isCrusher ? 2.2 : 1.6,
         trail: [],
@@ -124,39 +128,82 @@ TLJ.Weapons = (function () {
         const nextX = b.x + b.vx * dt;
         const nextY = b.y + b.vy * dt;
 
-        // Substep against rigid walls so fast bullets never tunnel through corners
-        let hitWall = false;
-        if (map && TLJ.Maps) {
-          const dist = Math.hypot(nextX - b.x, nextY - b.y);
-          const steps = Math.max(1, Math.ceil(dist / 12));
-          for (let s = 1; s <= steps; s++) {
-            const t = s / steps;
-            const sx = b.x + (nextX - b.x) * t;
-            const sy = b.y + (nextY - b.y) * t;
-            if (TLJ.Maps.pointInWall(sx, sy, map)) {
-              this.spawnImpact(sx, sy, b.color, b.isCrusher ? 6 : 4);
-              TLJ.Audio.impact();
-              hitWall = true;
-              break;
+        // Exact swept segment-vs-AABB (slab method) — zero tunneling through thin barricades
+        function segmentHitAABB(x1, y1, x2, y2, rx, ry, rw, rh) {
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          let tmin = 0;
+          let tmax = 1;
+          if (Math.abs(dx) < 1e-8) {
+            if (x1 < rx || x1 > rx + rw) return null;
+          } else {
+            let t1 = (rx - x1) / dx;
+            let t2 = (rx + rw - x1) / dx;
+            if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+            tmin = Math.max(tmin, t1);
+            tmax = Math.min(tmax, t2);
+            if (tmin > tmax) return null;
+          }
+          if (Math.abs(dy) < 1e-8) {
+            if (y1 < ry || y1 > ry + rh) return null;
+          } else {
+            let t1 = (ry - y1) / dy;
+            let t2 = (ry + rh - y1) / dy;
+            if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+            tmin = Math.max(tmin, t1);
+            tmax = Math.min(tmax, t2);
+            if (tmin > tmax) return null;
+          }
+          return tmin;
+        }
+
+        // Exact swept segment-vs-circle for solid props (bus, truck, rubble, trees, crates)
+        function segmentHitCircle(x1, y1, x2, y2, cx, cy, r) {
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const lenSq = dx * dx + dy * dy;
+          let t = 0;
+          if (lenSq > 1e-8) {
+            t = Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / lenSq));
+          }
+          const px = x1 + dx * t;
+          const py = y1 + dy * t;
+          const dSq = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+          return dSq <= r * r ? t : null;
+        }
+
+        let bestT = Infinity;
+        let hitX = nextX;
+        let hitY = nextY;
+        const pad = b.radius * 0.5;
+        if (map && map.walls) {
+          for (let wi = 0; wi < map.walls.length; wi++) {
+            const w = map.walls[wi];
+            const t = segmentHitAABB(b.x, b.y, nextX, nextY, w.x - pad, w.y - pad, w.w + pad * 2, w.h + pad * 2);
+            if (t !== null && t < bestT) {
+              bestT = t;
+              hitX = b.x + (nextX - b.x) * t;
+              hitY = b.y + (nextY - b.y) * t;
             }
-            // Also block bullets against solid environmental props (trees, vans/cars, crates, rocks)
-            if (map.props) {
-              for (let pi = 0; pi < map.props.length; pi++) {
-                const p = map.props[pi];
-                if (!p.solid || !p.colRadius) continue;
-                if (Math.hypot(sx - p.x, sy - p.y) <= p.colRadius) {
-                  this.spawnImpact(sx, sy, b.color, b.isCrusher ? 6 : 4);
-                  TLJ.Audio.impact();
-                  hitWall = true;
-                  break;
-                }
-              }
-              if (hitWall) break;
+          }
+        }
+        if (map && map.props) {
+          for (let pi = 0; pi < map.props.length; pi++) {
+            const p = map.props[pi];
+            if (!p.solid || !p.colRadius) continue;
+            const t = segmentHitCircle(b.x, b.y, nextX, nextY, p.x, p.y, p.colRadius + pad);
+            if (t !== null && t < bestT) {
+              bestT = t;
+              hitX = b.x + (nextX - b.x) * t;
+              hitY = b.y + (nextY - b.y) * t;
             }
           }
         }
 
+        const hitWall = bestT <= 1;
         if (hitWall) {
+          this.spawnImpact(hitX, hitY, b.color, b.isCrusher ? 8 : 6);
+          if (TLJ.Audio && TLJ.Audio.impact) TLJ.Audio.impact();
           this.bullets.splice(i, 1);
           continue;
         }
@@ -164,12 +211,14 @@ TLJ.Weapons = (function () {
         b.x = nextX;
         b.y = nextY;
 
+        const boundW = (map && map.worldW) ? map.worldW : width;
+        const boundH = (map && map.worldH) ? map.worldH : height;
         if (
           b.life <= 0 ||
           b.x < -40 ||
-          b.x > width + 40 ||
+          b.x > boundW + 40 ||
           b.y < -40 ||
-          b.y > height + 40
+          b.y > boundH + 40
         ) {
           this.bullets.splice(i, 1);
         }

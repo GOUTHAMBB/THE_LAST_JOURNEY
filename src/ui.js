@@ -753,28 +753,63 @@ TLJ.UI = (function () {
     ctx.ellipse(0, 42, 18, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Legs
+    // Boots & soles
     ctx.fillStyle = "#1e293b";
     ctx.strokeStyle = "#0b0f17";
     ctx.lineWidth = 2;
     ctx.fillRect(-9, 16, 7, 24); ctx.strokeRect(-9, 16, 7, 24);
     ctx.fillRect(2, 16, 7, 24); ctx.strokeRect(2, 16, 7, 24);
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(-10, 36, 9, 5);
+    ctx.fillRect(1, 36, 10, 5);
 
-    // Backpack
-    ctx.fillStyle = "#5c4033";
+    // Backpack (with role-specific medic cross for Elena)
+    ctx.fillStyle = who === "elena" ? "#f1f5f9" : who === "son" ? "#1d4ed8" : "#5c4033";
     ctx.beginPath();
-    ctx.roundRect(-18, -14, 9, 24, 3);
+    ctx.roundRect(-19, -14, 10, 24, 3);
     ctx.fill(); ctx.stroke();
+    if (who === "elena") {
+      ctx.fillStyle = "#16a34a";
+      ctx.fillRect(-15, -7, 2, 9);
+      ctx.fillRect(-18, -3.5, 8, 2);
+    }
 
-    // Torso / jacket
+    // Torso / layered weathered jacket
     ctx.fillStyle = palette.coat;
     ctx.beginPath();
     ctx.roundRect(-13, -16, 26, 35, 7);
     ctx.fill(); ctx.stroke();
+    // Subtle jacket shading & zipper seam
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillRect(-12, -14, 9, 31);
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(2, -12); ctx.lineTo(2, 16); ctx.stroke();
 
-    // Collar/accent
+    // Tactical belt & brass buckle
+    ctx.fillStyle = "#18181b";
+    ctx.fillRect(-13, 10, 26, 5);
+    ctx.fillStyle = "#eab308";
+    ctx.fillRect(-2, 10.5, 5, 4);
+
+    // Ramon's slung rifle silhouette
+    if (who === "ramon") {
+      ctx.strokeStyle = "#0b0f17";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-14, -12); ctx.lineTo(14, 14); ctx.stroke();
+    }
+
+    // Collar + fluttering scarf tail
     ctx.fillStyle = palette.scarf;
-    ctx.fillRect(-8, -16, 16, 5);
+    ctx.fillRect(-9, -16, 18, 6);
+    const flutter = Math.sin(time * 4.5 + (who === "son" ? 1 : 0)) * 3;
+    ctx.beginPath();
+    ctx.moveTo(-8, -12);
+    ctx.lineTo(-17, -6 + flutter);
+    ctx.lineTo(-14, 1 + flutter);
+    ctx.lineTo(-6, -10);
+    ctx.closePath();
+    ctx.fill();
 
     // Arm (holding phone if talking on phone)
     ctx.strokeStyle = "#0b0f17";
@@ -916,10 +951,47 @@ TLJ.UI = (function () {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
+      // Layered distant & midground ruined city skyline (no empty black void!)
+      const bldgs = [
+        [10, 92, 58], [62, 128, 48], [116, 76, 62], [186, 114, 54],
+        [254, 86, 70], [336, 134, 48], [392, 98, 66], [468, 72, 58],
+        [534, 118, 52], [596, 84, 72],
+      ];
+      for (let bi = 0; bi < bldgs.length; bi++) {
+        const [bx, bh, bw] = bldgs[bi];
+        const by = h - 44 - bh;
+        ctx.fillStyle = bi % 2 === 0 ? "rgba(15, 23, 42, 0.78)" : "rgba(30, 41, 59, 0.72)";
+        ctx.fillRect(bx, by, bw, bh);
+        // Subtle lit / dark broken apartment windows
+        for (let wy = by + 12; wy < h - 58; wy += 18) {
+          for (let wx = bx + 8; wx < bx + bw - 12; wx += 14) {
+            const lit = ((bi * 13 + wx + wy) % 7 === 0);
+            ctx.fillStyle = lit ? "rgba(253, 224, 71, 0.24)" : "rgba(2, 6, 23, 0.55)";
+            ctx.fillRect(wx, wy, 7, 10);
+          }
+        }
+      }
+      // Misty horizon haze band
+      const mist = ctx.createLinearGradient(0, h - 110, 0, h - 44);
+      mist.addColorStop(0, "rgba(148, 163, 184, 0)");
+      mist.addColorStop(1, fx === "reunion" ? "rgba(254, 240, 138, 0.14)" : "rgba(100, 116, 139, 0.18)");
+      ctx.fillStyle = mist; ctx.fillRect(0, h - 110, w, 66);
+
+      // Textured concrete street / sidewalk + glowing streetlamp
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(0, h - 44, w, 44);
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-      ctx.beginPath(); ctx.moveTo(0, h - 44); ctx.lineTo(w, h - 44); ctx.stroke();
+      ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+      ctx.fillRect(0, h - 44, w, 4);
+      ctx.strokeStyle = "rgba(234, 179, 8, 0.22)";
+      ctx.setLineDash([18, 16]);
+      ctx.beginPath(); ctx.moveTo(0, h - 18); ctx.lineTo(w, h - 18); ctx.stroke();
+      ctx.setLineDash([]);
+      // Distant streetlamp post & soft warm pool
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(w * 0.5 - 2, h - 134, 4, 90);
+      const slg = ctx.createRadialGradient(w * 0.5, h - 132, 3, w * 0.5, h - 132, 74);
+      slg.addColorStop(0, "rgba(255, 224, 150, 0.34)"); slg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = slg; ctx.beginPath(); ctx.arc(w * 0.5, h - 132, 74, 0, Math.PI * 2); ctx.fill();
 
       let fX = 125;
       const fY = h - 86;
@@ -990,6 +1062,51 @@ TLJ.UI = (function () {
         const tailX = fx === "reunion" ? rX - 10 : rX - 18;
         drawSpeechBubble(ctx, w * 0.56, 22, 340, tailX, rY - 26, speaker, line.text, accent);
       }
+
+      // Cinematic atmosphere pass across ALL story cutscene videos (mood-matched!)
+      ctx.save();
+      if (fx === "revival") {
+        // Rising golden-orange embers
+        for (let em = 0; em < 28; em++) {
+          const ex = ((em * 47 + Math.sin(t * 2 + em) * 18) % w + w) % w;
+          const ey = h - ((em * 31 + t * 90) % h);
+          ctx.fillStyle = em % 2 === 0 ? "rgba(253, 224, 71, 0.5)" : "rgba(251, 146, 60, 0.45)";
+          ctx.beginPath(); ctx.arc(ex, ey, 1.8 + (em % 2), 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (fx === "reunion") {
+        // Warm golden sunrise glow & floating light motes
+        const sun = ctx.createRadialGradient(w * 0.5, h * 0.25, 16, w * 0.5, h * 0.25, w * 0.65);
+        sun.addColorStop(0, "rgba(254, 240, 138, 0.2)"); sun.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = sun; ctx.fillRect(0, 0, w, h);
+        for (let dm = 0; dm < 24; dm++) {
+          const dx = (dm * 61 + t * 14) % w;
+          const dy = (dm * 43 - t * 18 + h * 10) % h;
+          ctx.fillStyle = "rgba(254, 249, 195, 0.35)";
+          ctx.beginPath(); ctx.arc(dx, dy, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        // Somber rain / drifting ash particles + overhead spotlight cone
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.14)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let rn = 0; rn < 38; rn++) {
+          const rx = ((rn * 79 + t * 110) % (w + 40)) - 20;
+          const ry = ((rn * 53 + t * 280) % (h + 30)) - 15;
+          ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 14);
+        }
+        ctx.stroke();
+        const spot = ctx.createRadialGradient(w * 0.5, 20, 10, w * 0.5, h * 0.45, w * 0.55);
+        spot.addColorStop(0, "rgba(255, 224, 166, 0.12)"); spot.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = spot; ctx.fillRect(0, 0, w, h);
+      }
+      // Subtle radial vignette + widescreen cinematic letterbox bars
+      const cvg = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, Math.max(w, h) * 0.72);
+      cvg.addColorStop(0, "rgba(0,0,0,0)"); cvg.addColorStop(1, "rgba(4, 6, 12, 0.42)");
+      ctx.fillStyle = cvg; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+      ctx.fillRect(0, 0, w, 12);
+      ctx.fillRect(0, h - 12, w, 12);
+      ctx.restore();
 
       cutsceneAnimId = requestAnimationFrame(frame);
     }
@@ -1205,15 +1322,29 @@ TLJ.UI = (function () {
 
       const sonWinX = Math.min(w - 50, baseTrainX + 2 * (carW + carGap) + 102);
       const sonWinY = trainY + 40;
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-      ctx.lineWidth = 2;
+      // Stylized pulsing phone call signal badge & dotted relay arc (replaces jagged wave)
+      const midX = (fX + sonWinX) / 2;
+      const midY = (fY - 28 + sonWinY) / 2 - 14;
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      for (let x = fX + 26; x <= sonWinX - 18; x += 6) {
-        const amp = 10 * Math.sin((x - fX) * 0.08 + t * 12);
-        const y = (fY - 28 + sonWinY) / 2 + amp * (Math.random() * 0.4 + 0.6);
-        if (x === fX + 26) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
+      ctx.moveTo(fX + 20, fY - 22);
+      ctx.quadraticCurveTo(midX, midY - 24, sonWinX - 12, sonWinY);
       ctx.stroke();
+      ctx.setLineDash([]);
+      const ringP = (t * 1.4) % 1;
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - ringP) * 0.7})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(midX, midY - 12, 10 + ringP * 22, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(midX, midY - 12, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e0f2fe"; ctx.font = "700 12px -apple-system, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("☎", midX, midY - 11.5);
+      ctx.restore();
 
       drawSpeechBubble(ctx, Math.min(w - 130, sonWinX - 30), 22, 215, sonWinX, sonWinY - 6, "SON", "Dad... I'm scared.", "#2563eb");
     } else {
@@ -1262,6 +1393,45 @@ TLJ.UI = (function () {
         ctx.fillText("SIGNAL LOST", w / 2, 26);
       }
     }
+    // Subtle cinematic widescreen letterbox bars, animated rain & warm station lamp cones
+    ctx.save();
+    // Slanted atmospheric rain streaks
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.16)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let r = 0; r < 52; r++) {
+      const rx = ((r * 83 + t * 140) % (w + 60)) - 30;
+      const ry = ((r * 59 + t * 340) % (h + 40)) - 20;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 7, ry + 18);
+    }
+    ctx.stroke();
+
+    // Warm overhead railway station lamp cones
+    [140, w * 0.5, w - 140].forEach((lx, idx) => {
+      const flicker = 0.85 + Math.sin(t * 4.5 + idx * 1.9) * 0.15;
+      const cone = ctx.createLinearGradient(lx, 14, lx, h - 40);
+      cone.addColorStop(0, `rgba(255, 214, 138, ${0.18 * flicker})`);
+      cone.addColorStop(1, "rgba(255, 214, 138, 0)");
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(lx - 14, 14);
+      ctx.lineTo(lx + 14, 14);
+      ctx.lineTo(lx + 110, h - 20);
+      ctx.lineTo(lx - 110, h - 20);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.restore();
+
+    const ivg = ctx.createRadialGradient(w / 2, h / 2, h * 0.28, w / 2, h / 2, Math.max(w, h) * 0.7);
+    ivg.addColorStop(0, "rgba(0,0,0,0)");
+    ivg.addColorStop(1, "rgba(4, 6, 12, 0.45)");
+    ctx.fillStyle = ivg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+    ctx.fillRect(0, 0, w, 16);
+    ctx.fillRect(0, h - 16, w, 16);
   }
 
   function drawDotPerson(ctx, x, y, r, fill, glow) {

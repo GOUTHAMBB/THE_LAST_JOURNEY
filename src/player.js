@@ -169,6 +169,12 @@ TLJ.Player = (function () {
     }
 
     update(dt, keys, mouse, isMouseDown, width, height, weaponSystem, env, stage, map, onEmptyAmmo) {
+      // Never allow movement, aiming, or shooting while dead
+      if (this.hp <= 0) {
+        this.isMoving = false;
+        this.crusherFiring = false;
+        return;
+      }
       // Movement (normalized diagonal vector)
       let dx = 0;
       let dy = 0;

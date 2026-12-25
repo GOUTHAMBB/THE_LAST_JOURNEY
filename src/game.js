@@ -53,6 +53,8 @@ TLJ.Game = (function () {
   let growlTimer = 6;
   let journeyMapOpen = false;
   let mapPausedGameplay = false;
+  let mode = "CAMPAIGN"; // "CAMPAIGN" | "ARENA"
+  const camera = TLJ.Camera ? new TLJ.Camera() : null;
 
   function resize() {
     viewW = window.innerWidth;
@@ -62,14 +64,53 @@ TLJ.Game = (function () {
     scale = Math.min(viewW / WORLD_W, viewH / WORLD_H);
     offsetX = (viewW - WORLD_W * scale) / 2;
     offsetY = (viewH - WORLD_H * scale) / 2;
+    if (camera && mode === "ARENA" && currentMap) {
+      camera.configure(viewW, viewH, currentMap.worldW, currentMap.worldH, Math.max(0.75, Math.min(1.15, viewW / 1280)));
+    }
   }
 
   function screenToWorld(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    if (camera && camera.active && mode === "ARENA") {
+      return camera.screenToWorld(sx, sy);
+    }
     return {
-      x: (clientX - rect.left - offsetX) / scale,
-      y: (clientY - rect.top - offsetY) / scale,
+      x: (sx - offsetX) / scale,
+      y: (sy - offsetY) / scale,
     };
+  }
+
+  async function startArenaMode() {
+    TLJ.Audio.init();
+    mode = "ARENA";
+    document.body.classList.add("arena-mode");
+    currentMap = await TLJ.Arena.loadArena("ruined_city");
+    weaponSystem.reset();
+    enemies.length = 0;
+    enemyProjectiles.length = 0;
+    pickups = [];
+    player.reset();
+    player.x = currentMap.start.x;
+    player.y = currentMap.start.y;
+    player.hp = player.maxHp;
+    player.ammo = 120;
+    player.ownerId = "player_0";
+    player.teamId = 0;
+    if (camera) {
+      camera.active = true;
+      camera.configure(viewW, viewH, currentMap.worldW, currentMap.worldH, Math.max(0.75, Math.min(1.15, viewW / 1280)));
+      camera.snapTo(player.x, player.y);
+    }
+    TLJ.Audio.setMusic("tension");
+    if (TLJ.ArenaEntities) TLJ.ArenaEntities.spawnInitialWave(currentMap);
+    if (TLJ.ArenaPvP) TLJ.ArenaPvP.reset(currentMap);
+    state = "PLAYING";
+    lastTime = performance.now();
+    TLJ.UI.setScreen(state, canvas);
+    TLJ.UI.updateHUD(player, stageManager, enemies, 0, TLJ.Environments.getForStage(1), companions);
+    TLJ.UI.showToast("PVP ARENA — RUINED CITY (2560×1920)", 2600);
   }
 
   function selectMusicForStage(stage) {
@@ -190,6 +231,9 @@ TLJ.Game = (function () {
   }
 
   function startNewJourney(skipIntro = false) {
+    mode = "CAMPAIGN";
+    document.body.classList.remove("arena-mode");
+    if (camera) camera.active = false;
     const startFresh = () => {
       TLJ.Save.clear();
       completedStages = [];
@@ -259,6 +303,9 @@ TLJ.Game = (function () {
   }
 
   function goToMainMenu() {
+    mode = "CAMPAIGN";
+    document.body.classList.remove("arena-mode");
+    if (camera) camera.active = false;
     state = "MENU";
     isMouseDown = false;
     enemies.length = 0;
@@ -475,11 +522,25 @@ TLJ.Game = (function () {
         if (state === "PLAYING" || state === "PAUSED" || state === "MENU") openJourneyMapModal();
       } else if (state === "PLAYING" && !journeyMapOpen) {
         if (e.code === "KeyQ") {
-          if (player.activateShield()) TLJ.UI.showToast("SHIELD ACTIVATED (5s)", 1400);
+          if (mode === "ARENA" && TLJ.ArenaPvP) {
+            TLJ.ArenaPvP.useSkillSlot(0, player, weaponSystem, currentMap);
+          } else if (player.activateShield()) TLJ.UI.showToast("SHIELD ACTIVATED (5s)", 1400);
           else if (player.shields <= 0) TLJ.UI.showToast("NO SHIELDS IN INVENTORY", 1200);
         } else if (e.code === "KeyE") {
-          if (player.activateCrusher()) TLJ.UI.showToast("THE CRUSHER UNLEASHED!", 1600);
+          if (mode === "ARENA" && TLJ.ArenaPvP) {
+            TLJ.ArenaPvP.useSkillSlot(1, player, weaponSystem, currentMap);
+          } else if (player.activateCrusher()) TLJ.UI.showToast("THE CRUSHER UNLEASHED!", 1600);
           else if (player.crushers <= 0) TLJ.UI.showToast("NO CRUSHER IN INVENTORY", 1200);
+        } else if (e.code === "Digit3" && mode === "ARENA" && TLJ.ArenaPvP) {
+          TLJ.ArenaPvP.useSkillSlot(2, player, weaponSystem, currentMap);
+        } else if (e.code === "Digit4" && mode === "ARENA" && TLJ.ArenaPvP) {
+          TLJ.ArenaPvP.useSkillSlot(3, player, weaponSystem, currentMap);
+        } else if (e.code === "Digit5" && mode === "ARENA" && TLJ.ArenaPvP) {
+          TLJ.ArenaPvP.useSkillSlot(4, player, weaponSystem, currentMap);
+        } else if (e.code === "Digit6" && mode === "ARENA" && TLJ.ArenaPvP) {
+          TLJ.ArenaPvP.useSkillSlot(5, player, weaponSystem, currentMap);
+        } else if (e.code === "KeyR" && mode === "ARENA" && TLJ.ArenaPvP) {
+          startArenaMode();
         }
       }
     });
@@ -523,13 +584,7 @@ TLJ.Game = (function () {
     let touchAimId = null;
     let touchAimAngle = 0;
 
-    const toWorld = (clientX, clientY) => {
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: (clientX - rect.left - offsetX) / scale,
-        y: (clientY - rect.top - offsetY) / scale,
-      };
-    };
+    const toWorld = (clientX, clientY) => screenToWorld(clientX, clientY);
 
     canvas.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "touch" || state !== "PLAYING" || journeyMapOpen) return;
@@ -640,6 +695,25 @@ TLJ.Game = (function () {
 
   function update(dt) {
     elapsedTime += dt;
+    // In PvP Arena mode: update player movement/aim/shoot, camera, dusk atmosphere, skip campaign exit logic
+    if (mode === "ARENA" && currentMap) {
+      if (state === "PLAYING" && !journeyMapOpen) {
+        const arenaEnv = TLJ.Environments.getForStage(1);
+        const wantsFire = isMouseDown || fireBuffered;
+        fireBuffered = false;
+        player.update(
+          dt, keys, mouse, wantsFire, currentMap.worldW, currentMap.worldH, weaponSystem, arenaEnv, 1, currentMap,
+          () => TLJ.UI.showToast("OUT OF AMMO!", 1200)
+        );
+        if (TLJ.Arena) TLJ.Arena.updateAtmosphere(dt, currentMap);
+        if (camera) camera.update(dt, player.x, player.y);
+        weaponSystem.update(dt, currentMap.worldW, currentMap.worldH, enemies, currentMap);
+        if (TLJ.ArenaEntities) TLJ.ArenaEntities.update(dt, player, weaponSystem, currentMap);
+        if (TLJ.ArenaPvP) TLJ.ArenaPvP.update(dt, player, weaponSystem, currentMap);
+        TLJ.UI.updateHUD(player, stageManager, enemies, 0, arenaEnv, companions);
+      }
+      return;
+    }
     TLJ.Environments.update(dt);
 
     if (state !== "PLAYING" || journeyMapOpen || !currentMap) return;
@@ -831,6 +905,52 @@ TLJ.Game = (function () {
     const sx = shakeTime > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
     const sy = shakeTime > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
 
+    // PvP Arena rendering path (2560x1920 with smooth Follow Camera + viewport spatial culling)
+    if (mode === "ARENA" && currentMap && camera && TLJ.Arena && state !== "MENU" && state !== "INTRO") {
+      const env = TLJ.Environments.getForStage(1);
+      ctx.save();
+      ctx.scale(camera.zoom, camera.zoom);
+      ctx.translate(-camera.x + sx / camera.zoom, -camera.y + sy / camera.zoom);
+
+      TLJ.Arena.render(ctx, currentMap, camera, elapsedTime);
+      if (TLJ.ArenaEntities) TLJ.ArenaEntities.render(ctx, camera, elapsedTime);
+      if (TLJ.ArenaPvP) TLJ.ArenaPvP.renderWorld(ctx, camera);
+      weaponSystem.render(ctx);
+      player.render(ctx, env, 1, elapsedTime);
+      if (TLJ.ArenaEntities) TLJ.ArenaEntities.renderSurvivorBadge(ctx, player, "#38bdf8", "ALPHA-1");
+
+      if (state === "PLAYING" && window.__tljTouchAim && window.__tljTouchAim.active) {
+        const ang = window.__tljTouchAim.angle;
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(player.x + Math.cos(ang) * 18, player.y + Math.sin(ang) * 18);
+        ctx.lineTo(player.x + Math.cos(ang) * 220, player.y + Math.sin(ang) * 220);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      TLJ.Arena.renderAtmosphere(ctx, currentMap, camera);
+      if (state === "PLAYING" && !journeyMapOpen) {
+        weaponSystem.renderCursor(ctx, mouse.x, mouse.y, 1, isMouseDown, player.shieldActive, env);
+      }
+      ctx.restore();
+
+      // Dusk vignette in screen space
+      const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, viewH * 0.32, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.72);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, "rgba(8, 10, 16, 0.55)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Phase 3 Tactical PvPvE HUD (scoreboard, AP bar, minimap, kill feed, Q/E/3/4 hotbar, respawn banner)
+      if (TLJ.ArenaPvP) TLJ.ArenaPvP.renderHUD(ctx, viewW, viewH, currentMap, player);
+      return;
+    }
+
     ctx.save();
     ctx.translate(offsetX + sx, offsetY + sy);
     ctx.scale(scale, scale);
@@ -894,6 +1014,9 @@ TLJ.Game = (function () {
   function init() {
     resize();
     setupInput();
+    const pvpBtn = document.getElementById("btn-pvp-arena");
+    if (pvpBtn) pvpBtn.addEventListener("click", () => startArenaMode());
+
     TLJ.UI.init({
       onStartNew: () => startNewJourney(false),
       onContinueSave: continueSavedJourney,
